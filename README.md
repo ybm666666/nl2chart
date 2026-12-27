@@ -102,7 +102,7 @@
 | 校验 | zod（登录 / 对话 / 区县参数统一校验） |
 | 限流 | express-rate-limit（全局 300 次/分，登录 20 次/15 分） |
 | 文档 | swagger-ui-express（`/api-docs` 可交互接口文档） |
-| 测试 | node:test + supertest（43 个用例：37 个接口 + 6 个鉴权密钥解析） |
+| 测试 | node:test + supertest（44 个用例：38 个接口 + 6 个鉴权密钥解析） |
 
 ---
 
@@ -420,7 +420,7 @@ Invoke-RestMethod -Method Put -Uri "http://localhost:3000/api/dashboard/map/dist
 | `npm run typecheck` | `vue-tsc --noEmit` 纯类型检查 |
 | `npm run test` | 前端 Vitest 单测 + 后端接口测试（全量） |
 | `npm run test:web` | 只跑前端 Vitest 单测（106 个用例 / 11 个文件） |
-| `npm run test:server` | 只跑后端测试（节点接口 + 鉴权密钥解析，43 个用例） |
+| `npm run test:server` | 只跑后端测试（节点接口 + 鉴权密钥解析，44 个用例） |
 | `npm run test:e2e` | Playwright 端到端（生产构建 + preview，6 条主链路） |
 | `npm run test:e2e:ui` | 同上，开 Playwright UI 调试模式 |
 | `npm run screenshots` | 重新生成本文 README 用的四张截图（`docs/screenshots/`） |
@@ -469,6 +469,9 @@ Pages 上只能放静态文件，所以「真出图」这件事靠一个跑在 R
      devDependencies），一旦把 NODE_ENV 设为环境变量，构建期的 `npm install` 会跳过 devDependencies、构建直接失败。
      写成启动命令前缀只影响运行时，生产环境的密钥断言（缺 `JWT_SECRET` / `ADMIN_PASSWORD` 直接拒绝启动）才会真正生效
    - 健康检查：`GET /api/chat/status` → `{"available":true}` 表示 Key 已生效
+   - 确认线上版本：`GET /api/health` 带 `commit`（Render 注入的 `RENDER_GIT_COMMIT`，本地为 `unknown`）
+     与 `uptime`（进程已运行秒数，重新部署后归零）—— 一条 curl 就能看出「线上跑的是哪个 commit、
+     刚才那次重建到底生效没有」
    - 免费实例 15 分钟无流量会休眠，冷启约 50 秒；没有持久盘，SQLite 每次重启回到种子数据
    - **push 即重建**：Render 按公开仓库 URL 关联时没有 GitHub webhook，所以由独立流水线
      `.github/workflows/deploy-backend.yml` 用 Render Deploy Hook（仓库 secret `RENDER_DEPLOY_HOOK`）
@@ -508,7 +511,7 @@ Pages 上只能放静态文件，所以「真出图」这件事靠一个跑在 R
 ```
 push master / PR
    ├─ verify-web    : lint + web 单测（106）+ vue-tsc 类型检查
-   ├─ verify-server : 后端测试（node:test + supertest，43 条；验证接口与 node:sqlite 在 CI 里能跑）
+   ├─ verify-server : 后端测试（node:test + supertest，44 条；验证接口与 node:sqlite 在 CI 里能跑）
    ├─ e2e           : npx playwright install --with-deps chromium → npm run test:e2e（6 条主链路）
    ├─ build         : 构建 → npm run analyze（首屏 ≤ 75 KB / 单块 ≤ 170 KB gzip，超标 exit 1）
    └─ deploy        : needs [build, e2e] → 部署 GitHub Pages（仅 push master 时）

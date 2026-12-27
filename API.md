@@ -96,6 +96,11 @@ GET /api/health
 
 无需鉴权。
 
+除了「还活着」，`commit` / `uptime` 两个字段用来确认线上跑的是哪个版本：
+
+- `commit`：Render 自动注入的 `RENDER_GIT_COMMIT`；本地或未注入时为 `"unknown"`
+- `uptime`：进程已运行的秒数，重新部署后会归零 —— `curl` 一次就能看出刚才那次重建到底生效没有
+
 **响应**
 
 ```json
@@ -105,7 +110,9 @@ GET /api/health
   "data": {
     "status": "running",
     "time": "2026-12-24T08:25:13.933Z",
-    "db": "sqlite"
+    "db": "sqlite",
+    "commit": "8a9a6b6",
+    "uptime": 42
   }
 }
 ```

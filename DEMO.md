@@ -39,7 +39,7 @@
 | 1:30 | 改 **标题** → 图跟着变 | 「本地微调，改标题只重渲染不再请求模型 —— 说明渲染层和模型是解耦的。」 |
 | 1:50 | 换 **图表类型**（柱状 → 折线），再删/加一条数据 | 「同一份配置改 `type` 就换图，这是所有页面共用一套渲染层的原因。」 |
 | 2:10 | **新建会话** → 输入「用折线图看近半年 GDP 趋势」→ 来回切会话 | 「会话互不串味；会话落 localStorage，反序列化时逐字段校验 —— localStorage 属于不可信来源，不能直接 `JSON.parse` 就用。」 |
-| 2:40 | 收尾（不要多讲） | 「这套链路有 106 条前端单测、43 条服务端测试、6 条 Playwright E2E，其中两条用例抓出过真实 bug。」 |
+| 2:40 | 收尾（不要多讲） | 「这套链路有 106 条前端单测、44 条服务端测试、6 条 Playwright E2E，其中两条用例抓出过真实 bug。」 |
 
 **讲完就停**，等对方提问 —— 他问什么你再展开第 4 节。
 
@@ -50,7 +50,7 @@
 | 项 | 数值 | 出处 |
 | --- | --- | --- |
 | 首屏关键 JS | **约 69–71 KB (gzip) / 预算 75 KB**（随构建 hash 小幅抖动，本次 69.36）；最大分块 165.49 / 预算 170 KB | `npm run analyze`（CI 里超预算直接 `exit 1`） |
-| 测试 | 前端 **106**（11 文件）· 服务端 **43** · E2E **6** | CI 五个 job：verify-web / verify-server / e2e / build(analyze) / deploy |
+| 测试 | 前端 **106**（11 文件）· 服务端 **44** · E2E **6** | CI 五个 job：verify-web / verify-server / e2e / build(analyze) / deploy |
 | 错误分类 | `LLM_NOT_CONFIGURED`、`LLM_UNAUTHORIZED`、`LLM_RATE_LIMIT`、`LLM_TIMEOUT`、`LLM_UPSTREAM` | 后端返回 `errorCode`，前端 `describeLlmError()` 映射成「可重试 / 不可重试」 |
 
 代码量级参考：`AiChatView.vue` 92 行（装配层），逻辑拆到 `AiSessionSidebar` / `AiChatThread` / `AiChartPreview`。

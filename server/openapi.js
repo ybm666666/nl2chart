@@ -101,7 +101,17 @@ const openapi = {
             properties: {
               status: { type: 'string', example: 'running' },
               time: { type: 'string', format: 'date-time' },
-              db: { type: 'string', example: 'sqlite' }
+              db: { type: 'string', example: 'sqlite' },
+              commit: {
+                type: 'string',
+                example: '8a9a6b6',
+                description: '当前代码的 commit（Render 注入 RENDER_GIT_COMMIT；本地/未注入时为 unknown）'
+              },
+              uptime: {
+                type: 'integer',
+                example: 42,
+                description: '进程已运行秒数，重新部署后归零'
+              }
             }
           })
         }

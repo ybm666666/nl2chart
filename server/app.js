@@ -141,8 +141,17 @@ app.get('/', (req, res) => {
 });
 
 // 健康检查
+// 除了「活着」，再回答两个运维问题：
+//   commit —— 线上跑的是哪个 commit（Render 自动注入 RENDER_GIT_COMMIT，本地没有就是 unknown）
+//   uptime —— 进程已运行的秒数，重新部署后会归零，可用来判断「刚才那次重建到底生效没有」
 app.get('/api/health', (req, res) => {
-  ok(res, { status: 'running', time: now(), db: 'sqlite' });
+  ok(res, {
+    status: 'running',
+    time: now(),
+    db: 'sqlite',
+    commit: process.env.RENDER_GIT_COMMIT || 'unknown',
+    uptime: Math.round(process.uptime())
+  });
 });
 
 // ---------- 鉴权 ----------

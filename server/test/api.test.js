@@ -46,12 +46,29 @@ after(() => {
 });
 
 describe('基础', () => {
-  it('GET /api/health 返回 running', async () => {
+  it('GET /api/health 返回 running，并带 commit / uptime 便于确认线上版本', async () => {
     const res = await request(app).get('/api/health');
     assert.equal(res.status, 200);
     assert.equal(res.body.code, 0);
     assert.equal(res.body.data.status, 'running');
     assert.equal(res.body.data.db, 'sqlite');
+    // 没有 RENDER_GIT_COMMIT（本地 / 测试）时回落到 unknown；uptime 是非负整数秒
+    assert.equal(res.body.data.commit, 'unknown');
+    assert.ok(Number.isInteger(res.body.data.uptime), 'uptime 应为整数秒');
+    assert.ok(res.body.data.uptime >= 0);
+  });
+
+  it('GET /api/health 透传 Render 注入的 RENDER_GIT_COMMIT', async () => {
+    const prev = process.env.RENDER_GIT_COMMIT;
+    process.env.RENDER_GIT_COMMIT = '8a9a6b6';
+    try {
+      const res = await request(app).get('/api/health');
+      assert.equal(res.status, 200);
+      assert.equal(res.body.data.commit, '8a9a6b6');
+    } finally {
+      if (prev === undefined) delete process.env.RENDER_GIT_COMMIT;
+      else process.env.RENDER_GIT_COMMIT = prev;
+    }
   });
 
   it('未知接口返回 404 统一结构', async () => {
