@@ -28,6 +28,8 @@ const {
   chartConfig,
   usedFallback,
   mockMode,
+  waking,
+  mockForced,
   exampleGroups
 } = storeToRefs(store)
 
@@ -57,6 +59,8 @@ function onSend(text: string) {
       :loading="loading"
       :is-streaming="isStreaming"
       :mock-mode="mockMode"
+      :mock-forced="mockForced"
+      :waking="waking"
       :example-groups="exampleGroups"
       @send="onSend"
       @stop="store.stopStreaming()"
@@ -67,6 +71,7 @@ function onSend(text: string) {
     <AiChartPreview
       :chart-config="chartConfig"
       :loading="loading"
+      :waking="waking"
       :used-fallback="usedFallback"
       :can-retry="canRetry"
       :error="error"
