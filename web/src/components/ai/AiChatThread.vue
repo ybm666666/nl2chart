@@ -6,6 +6,7 @@
 import { nextTick, ref, watch } from 'vue'
 import ChartPanel from '@/components/ChartPanel.vue'
 import { renderMarkdown } from '@/utils/markdown'
+import { LLM_WAKING_HINT } from '@/api/llm'
 import type { ChatMessage, ExampleGroup } from '@/types'
 
 const props = defineProps<{
@@ -14,8 +15,12 @@ const props = defineProps<{
   messages: ChatMessage[]
   loading: boolean
   isStreaming: boolean
-  /** 未检测到 API Key，正在用内置 Mock */
+  /** 已确认服务端不可用（或静态部署强制 Mock），正在用内置 Mock */
   mockMode: boolean
+  /** 演示模式是「静态部署强制」的（另一种是后端没响应） */
+  mockForced: boolean
+  /** 正在探测服务端：Render 免费实例休眠后要 30–60 秒才应答 */
+  waking: boolean
   exampleGroups: ExampleGroup[]
 }>()
 
@@ -66,9 +71,20 @@ watch(
       </div>
 
       <div ref="bodyRef" class="chat-body">
-        <p v-if="mockMode" class="tip">
-          演示模式：未检测到有效 API Key，正在使用内置 Mock（在 <code>.env.local</code>
-          配置后可接入真实大模型）。
+        <!-- 冷启动：后端在唤醒中，先给预期，不急着宣布「演示模式」 -->
+        <p v-if="waking" class="tip waking">
+          <span class="dot" aria-hidden="true"></span>{{ LLM_WAKING_HINT }}
+          <span class="wake-sub">唤醒后会自动开始出图，不用刷新</span>
+        </p>
+        <p v-else-if="mockMode" class="tip">
+          <template v-if="mockForced">
+            演示模式：未检测到有效 API Key，正在使用内置 Mock（在 <code>.env.local</code>
+            配置后可接入真实大模型）。
+          </template>
+          <template v-else>
+            演示模式：AI 服务暂时没有响应（免费实例可能刚休眠），已临时回退到内置 Mock 数据。
+            稍后点「重试」会重新连接真实模型。
+          </template>
         </p>
 
         <!-- Day10：示例库分组 -->
@@ -163,6 +179,40 @@ watch(
 }
 .tip code {
   color: var(--color-accent);
+}
+/* 冷启动唤醒提示：呼吸点 + 主文案 + 一句「不用刷新」的安抚 */
+.tip.waking {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 12px;
+  color: var(--color-accent);
+  background: var(--color-blue-a10);
+  border: 1px solid var(--color-blue-a30);
+  border-radius: 4px;
+}
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  animation: breathe 1.2s ease-in-out infinite;
+}
+.wake-sub {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+@keyframes breathe {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.8);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
 }
 .examples {
   display: flex;
