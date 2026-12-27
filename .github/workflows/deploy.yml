@@ -5,6 +5,8 @@ name: CI & Deploy Web to GitHub Pages
 # 2) e2e：Playwright 三条主链路（自己装 Chromium，跑生产构建 + preview）
 # 3) build：构建 + 体积预算检查（npm run analyze，超预算非零退出）
 # 4) deploy：仅前端部署到 GitHub Pages（线上无后端时自动走 Mock 兜底）
+# 5) deploy 末尾：若 server/ 或根 package.json 有改动，用 Render Deploy Hook（仓库 secret
+#    RENDER_DEPLOY_HOOK）触发后端重建 —— 公开仓库方式没有 webhook，只能由 CI 主动调用
 #
 # 说明：项目用 npm workspaces 管理 server / web 两个子包，
 # 因此 npm ci 必须在仓库根执行，各命令用 --workspace 指定子包。
@@ -155,3 +157,30 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+      # 后端跑在 Render 免费实例上。它按公开仓库 URL 关联，没有 GitHub webhook，
+      # 所以 push 之后不会自动重建 —— 之前只能人工点 Manual Deploy。
+      # 这里改用 Render 的 Deploy Hook（Settings → Deploy Hook）在 CI 里触发，
+      # 并通过 diff 判断只有 server/ 或根 package.json 变化时才触发，改文档不重建后端。
+      - name: Checkout (取两个 commit 做 diff)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Trigger Render backend deploy
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        env:
+          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: |
+          set -euo pipefail
+          if [ -z "${RENDER_DEPLOY_HOOK:-}" ]; then
+            echo "::notice::RENDER_DEPLOY_HOOK 未配置，跳过 Render 后端自动部署"
+            exit 0
+          fi
+          CHANGED=$(git diff --name-only HEAD~1 HEAD -- server package.json || true)
+          if [ -z "$CHANGED" ]; then
+            echo "本次推送未改动 server/ 或 package.json，跳过 Render 重建"
+            exit 0
+          fi
+          curl -fsS -X POST "$RENDER_DEPLOY_HOOK" > /dev/null
+          echo "已通过 Deploy Hook 触发 Render 后端重建"
