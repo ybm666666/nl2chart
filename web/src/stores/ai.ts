@@ -1,6 +1,12 @@
 import { computed, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
-import { generateChartConfig, useMockLlm } from '@/api/llm'
+import {
+  generateChartConfig,
+  llmStatus,
+  mockLlmForced,
+  refreshLlmStatus,
+  useMockLlm
+} from '@/api/llm'
 import { streamAssistantReply } from '@/api/stream'
 import { fallbackChartConfig, validateChartConfig } from '@/utils/chartSchema'
 import { describeLlmError } from '@/utils/llmError'
@@ -47,6 +53,10 @@ export const useAiStore = defineStore('ai', () => {
   let abortCtrl: AbortController | null = null
 
   const mockMode = computed(() => useMockLlm())
+  /** 正在探测服务端（Render 免费实例休眠后有 30–60 秒冷启动，界面显示「正在唤醒」） */
+  const waking = computed(() => llmStatus.value === 'checking')
+  /** 是否「静态部署强制 Mock」：用来区分演示模式的原因（没配 Key / 后端没响应） */
+  const mockForced = computed(() => mockLlmForced())
 
   /** 当前会话（列表为空时返回 null，由 ensureActive 兜底） */
   const activeSession = computed(
@@ -249,6 +259,9 @@ export const useAiStore = defineStore('ai', () => {
     if (!session || loading.value) return Promise.resolve()
     const last = [...session.messages].reverse().find((m) => m.role === 'user')
     if (!last) return Promise.resolve()
+    // 上次可能因为后端在休眠没探测通（已回落 Mock 出的假图）；
+    // 重试时先重新探测一次，后端醒着就切回真实模型。
+    if (llmStatus.value === 'unavailable') void refreshLlmStatus({ retry: true })
     return runPrompt(last.content, false)
   }
 
@@ -296,6 +309,8 @@ export const useAiStore = defineStore('ai', () => {
     usedFallback,
     hasChart,
     mockMode,
+    waking,
+    mockForced,
     // 示例
     examples,
     exampleGroups,
