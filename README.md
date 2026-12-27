@@ -447,7 +447,7 @@ npx playwright install chromium                           # 或者装一份自�
 ## 部署说明
 
 - **前端**：GitHub Pages / Vercel 静态部署，无后端时自动走 Mock
-- **后端**：需常驻 Node 环境，可部署到任意支持 Node 的平台
+- **后端**：需常驻 Node 环境，可部署到任意支持 Node 的平台（本项目已部署在 Render，push 后由 CI 自动重建）
 - 注意：HTTPS 页面无法直连 `http://localhost:3000`（Mixed Content），线上要用真实后端域名
 
 ### 让线上 AI 出图是真的（已接公网后端）
@@ -458,6 +458,9 @@ Pages 上只能放静态文件，所以「真出图」这件事靠一个跑在 R
    启动命令 `node --experimental-sqlite server/index.js`，Node 22.12.0，免费实例）。
    - 健康检查：`GET /api/chat/status` → `{"available":true}` 表示 Key 已生效
    - 免费实例 15 分钟无流量会休眠，冷启约 50 秒；没有持久盘，SQLite 每次重启回到种子数据
+   - **push 即重建**：Render 按公开仓库 URL 关联时没有 GitHub webhook，所以 `deploy` job 末尾
+     用 Render Deploy Hook（仓库 secret `RENDER_DEPLOY_HOOK`）触发后端重建；只有 `server/` 或根
+     `package.json` 有改动时才触发，改文档不会重建后端
 2. **前端走两套构建**，互不污染：
    - `npm run build`（默认，`.env.production`）：全 Mock，供 E2E 与"一定能打开的兜底版"使用
    - `npm run build:live`（`--mode livedemo`，读 `web/.env.livedemo`）：大屏/地图/图库仍用 Mock（秒开、不依赖后端），
@@ -481,6 +484,7 @@ push master / PR
    ├─ e2e           : npx playwright install --with-deps chromium → npm run test:e2e（6 条主链路）
    ├─ build         : 构建 → npm run analyze（首屏 ≤ 75 KB / 单块 ≤ 170 KB gzip，超标 exit 1）
    └─ deploy        : needs [build, e2e] → 部署 GitHub Pages（仅 push master 时）
+      └─ server/ 或根 package.json 有改动 → POST Render Deploy Hook（secret RENDER_DEPLOY_HOOK）重建后端
 ```
 
 任何一个 job 红了都不部署：单测、E2E、体积预算三道闸都在 `deploy` 的上游。
