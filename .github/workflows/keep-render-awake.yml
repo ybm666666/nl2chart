@@ -1,0 +1,52 @@
+name: Keep Render backend awake
+
+# ============================================================================
+# Render 免费实例「15 分钟无流量就休眠」，休眠后首个请求要等 30–60 秒冷启动。
+# 这里每 10 分钟探一次 /api/chat/status，把实例焐热，面试演示时点开即用。
+#
+# 几点说明：
+# 1) 只探一次 GET，不打模型接口，不消耗 DeepSeek 额度；
+# 2) 定时只在 UTC 00–15 点（= 北京 08:00–23:59）跑，避开深夜 —— 免费实例每月
+#    750 小时额度，全天保活约 744 小时几乎没有余量，只保 16 小时约 496 小时，
+#    既覆盖演示时段，也给额度留足缓冲。需要 24 小时就把 cron 改回 `*/10 * * * *`；
+# 3) GitHub 的定时任务在仓库 60 天无提交后会被自动停用，介意就在 Actions 页
+#    点一下「Enable workflow」；
+# 4) 定时任务不保证准点（高峰期可能晚几分钟），10 分钟间隔足够覆盖 15 分钟休眠线。
+#
+# 前端已做兜底：万一实例真的睡了，页面会显示「正在唤醒 AI 服务（首次访问约需
+# 30–60 秒）」+ 骨架屏，睡醒了自动继续，不用刷新。
+# ============================================================================
+
+on:
+  schedule:
+    - cron: '*/10 0-15 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: keep-render-awake
+  cancel-in-progress: true
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Ping /api/chat/status until it answers 200
+        run: |
+          url="https://nl2chart-api.onrender.com/api/chat/status"
+          for attempt in 1 2 3; do
+            # 冷启动时连接会挂着等实例起来（30–60 秒），所以 --max-time 给到 90 秒
+            code=$(curl -sS -o /tmp/status.json -w '%{http_code}' --max-time 90 "$url" || true)
+            echo "attempt ${attempt} → HTTP ${code}"
+            cat /tmp/status.json 2>/dev/null; echo
+            if [ "$code" = "200" ]; then
+              echo "✅ backend is awake"
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "❌ backend did not answer 200 in 3 attempts"
+          exit 1
