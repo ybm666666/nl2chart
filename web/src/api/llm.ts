@@ -1,4 +1,4 @@
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import type { ChartConfig, ChatMessage } from '@/types'
 import { ApiError, get, post } from './http'
 import { mockChartFromPrompt, mockRefine } from '@/mock/llm'
@@ -16,39 +16,86 @@ import { mockChartFromPrompt, mockRefine } from '@/mock/llm'
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api'
 
-/** 服务端是否已配置大模型（由 /api/chat/status 探测，只拿布尔值） */
-const serverLlmReady = ref(false)
+/**
+ * 服务端大模型探测状态（由 GET /api/chat/status 的结果驱动）
+ *
+ *   unknown     —— 还没探测（刚进页面，App.vue onMounted 立刻发起）
+ *   checking    —— 正在探测。Render 免费实例 15 分钟无流量会休眠，休眠后首个请求
+ *                  要等 30–60 秒才应答，这段时间必须显示「正在唤醒」，
+ *                  而不是凭一次超时就宣布「没配 Key」
+ *   ready       —— 服务端有 Key，走真实模型
+ *   unavailable —— 探测失败（已自动重试过一次），界面老实显示「演示模式」
+ */
+export type LlmStatus = 'unknown' | 'checking' | 'ready' | 'unavailable'
+
+export const llmStatus = ref<LlmStatus>('unknown')
+
+/** 给界面用的统一文案（对话列提示 / 预览区骨架屏共用同一句） */
+export const LLM_WAKING_HINT = '正在唤醒 AI 服务（首次访问约需 30–60 秒）…'
+
+/**
+ * 冷启动要等 30–60 秒，axios 实例默认 15 秒超时会把「还在唤醒」误判成「没配 Key」，
+ * 于是首个访客看到的是 Mock 假图 —— 所以这里单独放宽到 70 秒。
+ */
+const STATUS_TIMEOUT_MS = 70_000
+/** 探测失败自动再试一次（偶发 502 / 网络抖动） */
+const STATUS_ATTEMPTS = 2
+/** 两次探测之间的间隔 */
+const STATUS_RETRY_DELAY_MS = 1500
 
 let statusPromise: Promise<void> | null = null
 
 /** 显式开启 Mock（如线上静态部署的 .env.production）时不需要探测服务端 */
-function mockLlmForced(): boolean {
+export function mockLlmForced(): boolean {
   return import.meta.env.VITE_USE_MOCK_LLM === 'true'
 }
 
-/**
- * 探测服务端大模型状态（结果缓存，只请求一次；失败按「未配置」处理，自动回落 Mock）
- *
- * 显式 Mock 时直接返回：这时根本没有后端可问，探测只会让每个进入页面的用户
- * 在控制台看到一条 ECONNREFUSED（E2E 日志里那串噪声就是它），探测结果也用不上。
- */
-export function refreshLlmStatus(): Promise<void> {
-  if (mockLlmForced()) return Promise.resolve()
-  if (!statusPromise) {
-    statusPromise = get<{ available: boolean }>('/chat/status', undefined, { silent: true })
-      .then((res) => {
-        serverLlmReady.value = res.available === true
+/** 探测一次 /chat/status；失败自动重试，最多 STATUS_ATTEMPTS 次 */
+async function probeLlmStatus(): Promise<boolean> {
+  for (let attempt = 1; attempt <= STATUS_ATTEMPTS; attempt++) {
+    try {
+      const res = await get<{ available: boolean }>('/chat/status', undefined, {
+        silent: true,
+        timeout: STATUS_TIMEOUT_MS
       })
-      .catch(() => {
-        serverLlmReady.value = false
-      })
+      return res.available === true
+    } catch {
+      // 还有下一次机会就稍等再试，否则落空
+      if (attempt < STATUS_ATTEMPTS) {
+        await new Promise<void>((resolve) => setTimeout(resolve, STATUS_RETRY_DELAY_MS))
+      }
+    }
   }
+  return false
+}
+
+/**
+ * 探测服务端大模型状态。
+ * - 结果缓存，正常只请求一次；
+ * - `retry: true` 时允许在「上次不可用」之后重新探测（用户点重试、或休眠实例刚醒来）；
+ * - 显式 Mock 时直接返回：这时根本没有后端可问，探测只会让每个进入页面的用户
+ *   在控制台看到一条 ECONNREFUSED（E2E 日志里那串噪声就是它），探测结果也用不上。
+ */
+export function refreshLlmStatus(opts: { retry?: boolean } = {}): Promise<void> {
+  if (mockLlmForced()) return Promise.resolve()
+  const canReprobe = opts.retry === true && llmStatus.value === 'unavailable'
+  if (statusPromise && !canReprobe) return statusPromise
+  llmStatus.value = 'checking'
+  statusPromise = probeLlmStatus().then((ok) => {
+    llmStatus.value = ok ? 'ready' : 'unavailable'
+  })
   return statusPromise
 }
 
-/** 是否走 Mock 出图：显式开启 VITE_USE_MOCK_LLM，或服务端没配 Key */
+/** 是否正在探测（界面显示「正在唤醒」+ 骨架屏，而不是「演示模式」） */
+export const llmChecking = computed(() => llmStatus.value === 'checking')
+
+/**
+ * 是否走 Mock 出图：显式开启 VITE_USE_MOCK_LLM，或已确认服务端不可用。
+ * 注意「探测中」不算 Mock —— 否则冷启动那 30–60 秒里会先闪一下「演示模式」假提示。
+ */
 export function useMockLlm(): boolean {
-  return mockLlmForced() || !serverLlmReady.value
+  return mockLlmForced() || llmStatus.value === 'unavailable'
 }
 
 /** /api/chat 的返回（后端已把上游报文收敛成这两个字段） */
