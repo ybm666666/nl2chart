@@ -111,9 +111,15 @@ function unwrap<T>(response: AxiosResponse): T {
 
 export default service
 
-export function get<T>(url: string, params?: object, config?: { silent?: boolean }): Promise<T> {
+/** 请求级配置：silent 关掉统一 toast；timeout 覆盖实例默认的 15 秒（如冷启动探测要等 60 秒+） */
+export interface RequestConfig {
+  silent?: boolean
+  timeout?: number
+}
+
+export function get<T>(url: string, params?: object, config?: RequestConfig): Promise<T> {
   return service.get(url, { params, ...config }).then((res) => unwrap<T>(res))
 }
-export function post<T>(url: string, data?: object, config?: { silent?: boolean }): Promise<T> {
+export function post<T>(url: string, data?: object, config?: RequestConfig): Promise<T> {
   return service.post(url, data, config).then((res) => unwrap<T>(res))
 }
