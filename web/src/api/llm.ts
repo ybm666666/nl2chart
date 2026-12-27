@@ -24,7 +24,7 @@ const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api'
  *                  要等 30–60 秒才应答，这段时间必须显示「正在唤醒」，
  *                  而不是凭一次超时就宣布「没配 Key」
  *   ready       —— 服务端有 Key，走真实模型
- *   unavailable —— 探测失败（已自动重试过一次），界面老实显示「演示模式」
+ *   unavailable —— 总预算（75 秒）内一直探不通（含网络错误与网关 502/503），界面老实显示「演示模式」
  */
 export type LlmStatus = 'unknown' | 'checking' | 'ready' | 'unavailable'
 
@@ -38,9 +38,13 @@ export const LLM_WAKING_HINT = '正在唤醒 AI 服务（首次访问约需 30�
  * 于是首个访客看到的是 Mock 假图 —— 所以这里单独放宽到 70 秒。
  */
 const STATUS_TIMEOUT_MS = 70_000
-/** 探测失败自动再试一次（偶发 502 / 网络抖动） */
-const STATUS_ATTEMPTS = 2
-/** 两次探测之间的间隔 */
+/**
+ * 探测总预算：从第一次请求算起，超过这个时间还没探通才认定「不可用」。
+ * 实例唤醒往往几十秒，期间可能一直连不上、也可能先回几次 502，所以按时间预算重试，
+ * 而不是「失败两次就放弃」—— 后者会让一次快速 502 直接跳到 Mock 假图。
+ */
+const STATUS_DEADLINE_MS = 75_000
+/** 瞬时失败（网络抖动 / 网关 502）之后的再试间隔 */
 const STATUS_RETRY_DELAY_MS = 1500
 
 let statusPromise: Promise<void> | null = null
@@ -50,23 +54,38 @@ export function mockLlmForced(): boolean {
   return import.meta.env.VITE_USE_MOCK_LLM === 'true'
 }
 
-/** 探测一次 /chat/status；失败自动重试，最多 STATUS_ATTEMPTS 次 */
+/**
+ * 这次失败算不算「服务还在唤醒」。
+ *
+ * - 没有 status：网络层错误（连不上 / 超时），实例没起来就是这样；
+ * - 502 / 503 / 504：Render 实例重启时反代会**很快**返回一个 HTML 错误页，
+ *   这不等于「没配 Key」，等几秒通常就恢复了。
+ *
+ * 其它带状态码的失败（如 500、404）说明服务已经起来了但确实出错 —— 不浪费时间重试。
+ */
+function isTransientProbeError(err: unknown): boolean {
+  const status = (err as { status?: number } | null | undefined)?.status
+  if (typeof status !== 'number') return true
+  return status === 502 || status === 503 || status === 504
+}
+
+/** 探测 /chat/status：瞬时失败就在总预算内反复重试，直到探通或超时 */
 async function probeLlmStatus(): Promise<boolean> {
-  for (let attempt = 1; attempt <= STATUS_ATTEMPTS; attempt++) {
+  const deadline = Date.now() + STATUS_DEADLINE_MS
+  for (;;) {
     try {
       const res = await get<{ available: boolean }>('/chat/status', undefined, {
         silent: true,
         timeout: STATUS_TIMEOUT_MS
       })
       return res.available === true
-    } catch {
-      // 还有下一次机会就稍等再试，否则落空
-      if (attempt < STATUS_ATTEMPTS) {
-        await new Promise<void>((resolve) => setTimeout(resolve, STATUS_RETRY_DELAY_MS))
-      }
+    } catch (err) {
+      if (!isTransientProbeError(err)) return false
+      // 预算还剩至少一次重试的间隔就再试，否则判定不可用
+      if (Date.now() + STATUS_RETRY_DELAY_MS >= deadline) return false
+      await new Promise<void>((resolve) => setTimeout(resolve, STATUS_RETRY_DELAY_MS))
     }
   }
-  return false
 }
 
 /**
