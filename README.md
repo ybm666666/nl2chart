@@ -463,7 +463,11 @@ npx playwright install chromium                           # 或者装一份自�
 Pages 上只能放静态文件，所以「真出图」这件事靠一个跑在 Render 免费实例上的后端：
 
 1. **后端已部署**：`https://nl2chart-api.onrender.com`（Render Public Git Repository，`master` 分支，
-   启动命令 `node --experimental-sqlite server/index.js`，Node 22.12.0，免费实例）。
+   构建命令 `npm install && npm run build`，启动命令
+   `NODE_ENV=production node --experimental-sqlite server/index.js`，Node 22.12.0，免费实例）。
+   - 为什么 `NODE_ENV` 写在**启动命令前缀**而不是环境变量：构建命令要跑 `npm run build`（vite 属于
+     devDependencies），一旦把 NODE_ENV 设为环境变量，构建期的 `npm install` 会跳过 devDependencies、构建直接失败。
+     写成启动命令前缀只影响运行时，生产环境的密钥断言（缺 `JWT_SECRET` / `ADMIN_PASSWORD` 直接拒绝启动）才会真正生效
    - 健康检查：`GET /api/chat/status` → `{"available":true}` 表示 Key 已生效
    - 免费实例 15 分钟无流量会休眠，冷启约 50 秒；没有持久盘，SQLite 每次重启回到种子数据
    - **push 即重建**：Render 按公开仓库 URL 关联时没有 GitHub webhook，所以 `deploy` job 末尾
