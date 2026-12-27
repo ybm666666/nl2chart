@@ -17,8 +17,10 @@
 </p>
 
 **线上 Demo**：<https://ybm666666.github.io/smart-city-fullstack/#/ai> —— AI 出图走**真模型**（DeepSeek，
-经 `https://nl2chart-api.onrender.com` 代理，Key 只在服务端）。免费实例 15 分钟无流量会休眠，
-休眠后第一次出图要等 ~50 秒；冷启期间前端探测到 `available:false` 会自动退回本地 Mock，**页面不会白屏或卡死**。
+经 `https://nl2chart-api.onrender.com` 代理，Key 只在服务端）。免费实例 15 分钟无流量会休眠，所以仓库里
+有一个定时 workflow 每 10 分钟探一次 `/api/chat/status` 把实例焐热（北京时间 08:00–24:00）；
+万一真撞上冷启动（30–60 秒），页面会显示「正在唤醒 AI 服务」+ 骨架屏，唤醒后自动继续，
+**不会把还在唤醒误判成「演示模式」，更不会白屏**。
 
 ---
 
@@ -146,7 +148,7 @@ smart-city-fullstack/
     │   ├── config/           # charts 配置 + mapData
     │   ├── mock/             # Mock 兜底数据
     │   └── types/            # 类型契约
-    ├── tests/                # Vitest 单测（93 条）
+    ├── tests/                # Vitest 单测（102 条）
     ├── public/geojson/       # 地图静态兜底
     ├── vite.config.ts        # proxy / 分包 / base
     └── .env.local            # 本地联调开关
@@ -411,7 +413,7 @@ Invoke-RestMethod -Method Put -Uri "http://localhost:3000/api/dashboard/map/dist
 | `npm run build` | 前端类型检查 + 打包 |
 | `npm run typecheck` | `vue-tsc --noEmit` 纯类型检查 |
 | `npm run test` | 前端 Vitest 单测 + 后端接口测试（全量） |
-| `npm run test:web` | 只跑前端 Vitest 单测（93 个用例 / 10 个文件） |
+| `npm run test:web` | 只跑前端 Vitest 单测（102 个用例 / 11 个文件） |
 | `npm run test:server` | 只跑后端接口测试（37 个用例） |
 | `npm run test:e2e` | Playwright 端到端（生产构建 + preview，6 条主链路） |
 | `npm run test:e2e:ui` | 同上，开 Playwright UI 调试模式 |
@@ -465,8 +467,14 @@ Pages 上只能放静态文件，所以「真出图」这件事靠一个跑在 R
    - `npm run build`（默认，`.env.production`）：全 Mock，供 E2E 与"一定能打开的兜底版"使用
    - `npm run build:live`（`--mode livedemo`，读 `web/.env.livedemo`）：大屏/地图/图库仍用 Mock（秒开、不依赖后端），
      **只有 AI 出图指向公网后端**。CI 部署 Pages 用的就是这一套
-3. **Key 只在服务端**：Render 环境变量里的 `LLM_API_KEY`。没配（或服务在休眠）时，
-   前端 `useMockLlm()` 探测 `/api/chat/status` 拿到 `available:false`，会自动退回内置关键词 Mock —— 页面不会白屏。
+3. **Key 只在服务端**：Render 环境变量里的 `LLM_API_KEY`。前端用一个四态状态机描述探测结果
+   （`unknown → checking → ready / unavailable`，见 `web/src/api/llm.ts`）：
+   - `checking`：正在探测，超时放宽到 70 秒（默认 15 秒会把「还在唤醒」误判成「没配 Key」），
+     界面显示「正在唤醒 AI 服务（首次访问约需 30–60 秒）」+ 骨架屏，**不算 Mock**；
+   - 探测失败**自动再试一次**（`STATUS_ATTEMPTS = 2`），两次都不通才落到 `unavailable`；
+   - `unavailable`：此时 `useMockLlm()` 才为 true，退回内置关键词 Mock 并如实告知原因
+     （「后端没响应」和「没配 Key」是两句不同的提示）；用户点「重试」会带 `retry: true` 重新探测，
+     后端醒来后即切回真实模型。
 4. **跨域**：`CORS_ORIGIN=https://ybm666666.github.io`，只放行 Pages 这一个来源。
 
 > 为什么只让 AI 联网、数据仍走 Mock：面试官第一次打开链接时后端很可能在睡觉，
@@ -479,7 +487,7 @@ Pages 上只能放静态文件，所以「真出图」这件事靠一个跑在 R
 
 ```
 push master / PR
-   ├─ verify-web    : lint + web 单测（93）+ vue-tsc 类型检查
+   ├─ verify-web    : lint + web 单测（102）+ vue-tsc 类型检查
    ├─ verify-server : 后端接口测试（node:test + supertest，37 条；验证接口与 node:sqlite 在 CI 里能跑）
    ├─ e2e           : npx playwright install --with-deps chromium → npm run test:e2e（6 条主链路）
    ├─ build         : 构建 → npm run analyze（首屏 ≤ 75 KB / 单块 ≤ 170 KB gzip，超标 exit 1）
@@ -488,6 +496,12 @@ push master / PR
 ```
 
 任何一个 job 红了都不部署：单测、E2E、体积预算三道闸都在 `deploy` 的上游。
+
+**定时预热**：`.github/workflows/keep-render-awake.yml` 每 10 分钟（UTC 00–15 点 = 北京 08:00–23:59）
+`curl` 一次 `/api/chat/status`，把休眠的 Render 免费实例焐热 —— 只探状态接口，不打模型、不消耗
+DeepSeek 额度。免费实例每月 750 小时，只保 16 小时/天约 496 小时，给额度留了缓冲；
+要 24 小时保活就把 cron 改回 `*/10 * * * *`（约 744 小时/月，几乎没余量，不建议）。
+GitHub 的定时任务在仓库 60 天无提交后会自动停用。
 
 因为用了 npm workspaces，`npm ci` 在根执行，各命令带 `--workspace`，产物路径为 `web/dist`。
 CI 的 Node 版本固定为 **22**（后端用 Node 内置 `node:sqlite`，要求 Node ≥ 22.5；前端工具链 Vite 7 要求 ≥ 22.12）。
