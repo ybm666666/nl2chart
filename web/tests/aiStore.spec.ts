@@ -1,8 +1,25 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { useAiStore } from '@/stores/ai'
 import { STORAGE_KEY } from '@/utils/chatSession'
+
+/**
+ * 这里的用例只关心 store 的状态流转，不关心服务端是否在线。
+ *
+ * `send()` 会先探测 GET /api/chat/status，而探测在「连不上」时会在 75 秒预算内反复重试
+ * （冷启动唤醒策略）。测试里没有后端，如果不 mock，http 请求直接抛网络错误就会被当成
+ * 「还在唤醒」一直重试到超时。所以这里让接口立刻返回 500（非瞬时错误 → 探测一轮即判定不可用），
+ * store 随之走 Mock 出图，状态断言不受影响。
+ */
+vi.mock('@/api/http', () => ({
+  ApiError: class ApiError extends Error {
+    status?: number
+    errorCode?: string
+  },
+  get: vi.fn().mockRejectedValue(Object.assign(new Error('server error'), { status: 500 })),
+  post: vi.fn().mockRejectedValue(Object.assign(new Error('server error'), { status: 500 }))
+}))
 
 /**
  * 回归：空会话时第一次出图，视图里的 chartConfig 计算属性必须跟着变。
