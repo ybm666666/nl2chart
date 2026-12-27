@@ -82,6 +82,8 @@ describe('AiChatThread.vue（对话列）', () => {
     loading: false,
     isStreaming: false,
     mockMode: false,
+    mockForced: false,
+    waking: false,
     exampleGroups: examples
   }
 
@@ -140,6 +142,18 @@ describe('AiChatThread.vue（对话列）', () => {
     const w = mount(AiChatThread, { props: { ...base, mockMode: true } })
     expect(w.find('.tip').text()).toContain('演示模式')
   })
+
+  it('waking 时显示「正在唤醒 AI 服务」，而不是「演示模式」（冷启动不能误报）', () => {
+    const w = mount(AiChatThread, { props: { ...base, waking: true } })
+    expect(w.find('.tip.waking').text()).toContain('正在唤醒 AI 服务')
+    expect(w.text()).not.toContain('演示模式')
+  })
+
+  it('演示模式区分原因：后端没响应 ≠ 没配 Key', () => {
+    const down = mount(AiChatThread, { props: { ...base, mockMode: true, mockForced: false } })
+    expect(down.find('.tip').text()).toContain('没有响应')
+    expect(down.find('.tip').text()).not.toContain('未检测到有效 API Key')
+  })
 })
 
 describe('AiChartPreview.vue（预览 + 微调 + 错误）', () => {
@@ -147,6 +161,7 @@ describe('AiChartPreview.vue（预览 + 微调 + 错误）', () => {
   const base = {
     chartConfig: lineConfig,
     loading: false,
+    waking: false,
     usedFallback: false,
     canRetry: false,
     error: null
@@ -158,9 +173,19 @@ describe('AiChartPreview.vue（预览 + 微调 + 错误）', () => {
       global: { stubs }
     })
     expect(empty.find('.refine-bar').exists()).toBe(false)
+    expect(empty.find('.waking-box').exists()).toBe(false)
 
     const ready = mount(AiChartPreview, { props: base, global: { stubs } })
     expect(ready.find('.refine-bar').exists()).toBe(true)
+  })
+
+  it('waking 时铺骨架屏并给出唤醒文案（空配置也不显示空态）', () => {
+    const w = mount(AiChartPreview, {
+      props: { ...base, chartConfig: null, waking: true },
+      global: { stubs }
+    })
+    expect(w.find('.waking-box .skeleton').exists()).toBe(true)
+    expect(w.find('.waking-text').text()).toContain('正在唤醒 AI 服务')
   })
 
   it('改标题：输入后回车抛 refine(setTitle)', async () => {
