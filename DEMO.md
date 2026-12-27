@@ -49,7 +49,7 @@
 | 测试 | 前端 **102**（11 文件）· 服务端 **37** · E2E **6** | CI 五个 job：verify-web / verify-server / e2e / build(analyze) / deploy |
 | 错误分类 | `LLM_NOT_CONFIGURED`、`LLM_UNAUTHORIZED`、`LLM_RATE_LIMIT`、`LLM_TIMEOUT`、`LLM_UPSTREAM` | 后端返回 `errorCode`，前端 `describeLlmError()` 映射成「可重试 / 不可重试」 |
 
-代码量级参考：`AiChatView.vue` 91 行（装配层），逻辑拆到 `AiSessionSidebar` / `AiChatThread` / `AiChartPreview`。
+代码量级参考：`AiChatView.vue` 92 行（装配层），逻辑拆到 `AiSessionSidebar` / `AiChatThread` / `AiChartPreview`。
 
 ---
 
