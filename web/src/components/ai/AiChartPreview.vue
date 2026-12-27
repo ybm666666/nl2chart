@@ -6,7 +6,9 @@
 import { computed, ref } from 'vue'
 import ChartPanel from '@/components/ChartPanel.vue'
 import ConfigChart from '@/components/ConfigChart.vue'
+import ChartSkeleton from '@/components/ChartSkeleton.vue'
 import PanelState from '@/components/PanelState.vue'
+import { LLM_WAKING_HINT } from '@/api/llm'
 import type { RefineAction } from '@/utils/chartOps'
 import type { ChartConfig, ChartType } from '@/types'
 
@@ -15,6 +17,8 @@ const props = defineProps<{
   chartConfig: ChartConfig | null
   /** 是否正在出图 */
   loading: boolean
+  /** 正在探测/唤醒服务端：先铺骨架屏，避免 30–60 秒冷启动看起来像卡死 */
+  waking: boolean
   /** 当前显示的是否为降级兜底的默认图表 */
   usedFallback: boolean
   /** 最近一次错误是否值得重试 */
@@ -60,7 +64,12 @@ function onTypeChange(e: Event) {
 <template>
   <div class="preview-col">
     <ChartPanel title="图表预览">
-      <PanelState v-if="loading" loading />
+      <!-- 冷启动：骨架屏 + 一句「正在唤醒」，等后端醒来再走真实出图 -->
+      <div v-if="waking && !chartConfig" class="waking-box">
+        <ChartSkeleton variant="panel" :bars="6" />
+        <p class="waking-text">{{ LLM_WAKING_HINT }}</p>
+      </div>
+      <PanelState v-else-if="loading" loading />
       <template v-else-if="chartConfig">
         <div v-if="usedFallback" class="warn">
           <span>出图失败，已降级展示默认图表</span>
@@ -117,6 +126,18 @@ function onTypeChange(e: Event) {
 .preview-body {
   flex: 1;
   min-height: 0;
+}
+/* 冷启动唤醒态：骨架屏先占位，下面一行说明「在等什么、要多久」 */
+.waking-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 180px;
+}
+.waking-text {
+  text-align: center;
+  font-size: 12px;
+  color: var(--color-accent);
 }
 .warn {
   display: flex;
