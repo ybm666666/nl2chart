@@ -19,8 +19,9 @@
 **线上 Demo**：<https://ybm666666.github.io/smart-city-fullstack/#/ai> —— AI 出图走**真模型**（DeepSeek，
 经 `https://nl2chart-api.onrender.com` 代理，Key 只在服务端）。免费实例 15 分钟无流量会休眠，所以仓库里
 有一个定时 workflow 每 10 分钟探一次 `/api/chat/status` 把实例焐热（北京时间 08:00–24:00）；
-万一真撞上冷启动（30–60 秒），页面会显示「正在唤醒 AI 服务」+ 骨架屏，唤醒后自动继续，
-**不会把还在唤醒误判成「演示模式」，更不会白屏**。
+万一真撞上冷启动（30–60 秒），页面会显示「正在唤醒 AI 服务」+ 骨架屏，唤醒后自动继续；
+**在等待期内（75 秒预算，含连不上与网关 502/503）不会把「还在唤醒」误判成「演示模式」**，
+大屏三类页的数据在本地，所以页面本身也不会白屏。超出预算才退回内置 Mock。
 
 **要照着讲？** 开场前 60 秒自检、3 分钟演示主线、6 条翻车点应急话术，都在 [DEMO.md](./DEMO.md)。
 
@@ -101,7 +102,7 @@
 | 校验 | zod（登录 / 对话 / 区县参数统一校验） |
 | 限流 | express-rate-limit（全局 300 次/分，登录 20 次/15 分） |
 | 文档 | swagger-ui-express（`/api-docs` 可交互接口文档） |
-| 测试 | node:test + supertest（37 个接口用例） |
+| 测试 | node:test + supertest（43 个用例：37 个接口 + 6 个鉴权密钥解析） |
 
 ---
 
@@ -150,7 +151,7 @@ smart-city-fullstack/
     │   ├── config/           # charts 配置 + mapData
     │   ├── mock/             # Mock 兜底数据
     │   └── types/            # 类型契约
-    ├── tests/                # Vitest 单测（102 条）
+    ├── tests/                # Vitest 单测（106 条）
     ├── public/geojson/       # 地图静态兜底
     ├── vite.config.ts        # proxy / 分包 / base
     └── .env.local            # 本地联调开关
@@ -343,7 +344,10 @@ GeoJSON 162 KB，做了三层处理：
   前端打包产物里 grep 不到任何 `LLM_API_KEY`
 - GeoJSON 文件名做字符白名单（`[A-Za-z0-9_-]`），防路径穿越
 - CORS 默认仅放行本机 `localhost` / `127.0.0.1` 端口；生产用 `CORS_ORIGIN`（逗号分隔）配置精确白名单
-- 管理员初始密码支持 `ADMIN_PASSWORD` 环境变量覆盖；生产务必修改默认 `admin/123456` 与 `JWT_SECRET`
+- **生产环境缺变量直接拒绝启动**：`NODE_ENV=production` 时若 `JWT_SECRET` 或 `ADMIN_PASSWORD` 为空（含纯空格），
+  `resolveSecrets()` 抛错让进程起不来，绝不悄悄回退到 `dev-secret` / `123456`；本地与测试保持零配置可直接跑
+- 启动日志只打「已创建管理员账号：admin（密码见 ADMIN_PASSWORD 环境变量）」，**不打印明文密码**
+  （日志会被 CI / 托管平台留存转发）
 - 依赖无已知漏洞（`npm audit` 0 条）：前端构建/测试工具链已升到修复版本（Vite 7、Vitest 4、ESLint 10、ECharts 6、Axios 1.23），
   仍被旧版传递依赖拖累的 `minimatch` / `glob` / `editorconfig` 由根 `package.json` 的 `overrides` 统一锁到修复版本
 
@@ -415,8 +419,8 @@ Invoke-RestMethod -Method Put -Uri "http://localhost:3000/api/dashboard/map/dist
 | `npm run build` | 前端类型检查 + 打包 |
 | `npm run typecheck` | `vue-tsc --noEmit` 纯类型检查 |
 | `npm run test` | 前端 Vitest 单测 + 后端接口测试（全量） |
-| `npm run test:web` | 只跑前端 Vitest 单测（102 个用例 / 11 个文件） |
-| `npm run test:server` | 只跑后端接口测试（37 个用例） |
+| `npm run test:web` | 只跑前端 Vitest 单测（106 个用例 / 11 个文件） |
+| `npm run test:server` | 只跑后端测试（节点接口 + 鉴权密钥解析，43 个用例） |
 | `npm run test:e2e` | Playwright 端到端（生产构建 + preview，6 条主链路） |
 | `npm run test:e2e:ui` | 同上，开 Playwright UI 调试模式 |
 | `npm run screenshots` | 重新生成本文 README 用的四张截图（`docs/screenshots/`） |
@@ -471,9 +475,11 @@ Pages 上只能放静态文件，所以「真出图」这件事靠一个跑在 R
      **只有 AI 出图指向公网后端**。CI 部署 Pages 用的就是这一套
 3. **Key 只在服务端**：Render 环境变量里的 `LLM_API_KEY`。前端用一个四态状态机描述探测结果
    （`unknown → checking → ready / unavailable`，见 `web/src/api/llm.ts`）：
-   - `checking`：正在探测，超时放宽到 70 秒（默认 15 秒会把「还在唤醒」误判成「没配 Key」），
+   - `checking`：正在探测，单次超时放宽到 70 秒（默认 15 秒会把「还在唤醒」误判成「没配 Key」），
      界面显示「正在唤醒 AI 服务（首次访问约需 30–60 秒）」+ 骨架屏，**不算 Mock**；
-   - 探测失败**自动再试一次**（`STATUS_ATTEMPTS = 2`），两次都不通才落到 `unavailable`；
+   - 探测在**总预算 75 秒内每 1.5 秒重试一次**（`STATUS_DEADLINE_MS` / `STATUS_RETRY_DELAY_MS`）：
+     连不上、超时，以及实例重启时网关**立刻返回的 502/503/504** 都算「还在唤醒」，
+     只有预算耗尽才落到 `unavailable`；带其它状态码的失败（如 500）说明服务已起来但确实出错，不重试；
    - `unavailable`：此时 `useMockLlm()` 才为 true，退回内置关键词 Mock 并如实告知原因
      （「后端没响应」和「没配 Key」是两句不同的提示）；用户点「重试」会带 `retry: true` 重新探测，
      后端醒来后即切回真实模型。
@@ -489,8 +495,8 @@ Pages 上只能放静态文件，所以「真出图」这件事靠一个跑在 R
 
 ```
 push master / PR
-   ├─ verify-web    : lint + web 单测（102）+ vue-tsc 类型检查
-   ├─ verify-server : 后端接口测试（node:test + supertest，37 条；验证接口与 node:sqlite 在 CI 里能跑）
+   ├─ verify-web    : lint + web 单测（106）+ vue-tsc 类型检查
+   ├─ verify-server : 后端测试（node:test + supertest，43 条；验证接口与 node:sqlite 在 CI 里能跑）
    ├─ e2e           : npx playwright install --with-deps chromium → npm run test:e2e（6 条主链路）
    ├─ build         : 构建 → npm run analyze（首屏 ≤ 75 KB / 单块 ≤ 170 KB gzip，超标 exit 1）
    └─ deploy        : needs [build, e2e] → 部署 GitHub Pages（仅 push master 时）
