@@ -67,6 +67,21 @@ describe('http 拦截器 → toast', () => {
     expect(toasts[0].message).toBe('服务器开小差了')
   })
 
+  it('网关 502 / 503（实例唤醒中）给「正在唤醒或重启」而不是「服务器开小差了」', async () => {
+    service.defaults.adapter = statusAdapter(502, '<html>Bad Gateway</html>')
+    await expect(get('/x')).rejects.toThrow('服务正在唤醒或重启')
+    expect(toasts[0].message).toBe('服务正在唤醒或重启，请稍后重试')
+
+    clearToasts()
+    service.defaults.adapter = statusAdapter(503, null)
+    await expect(get('/x')).rejects.toThrow('服务正在唤醒或重启')
+
+    // 500 仍按「服务器出错」处理，不被 502/503 的分支带走
+    clearToasts()
+    service.defaults.adapter = statusAdapter(500, null)
+    await expect(get('/x')).rejects.toThrow('服务器开小差了')
+  })
+
   it('silent: true 时不弹 toast，但仍 reject', async () => {
     service.defaults.adapter = statusAdapter(500, null)
     await expect(get('/x', undefined, { silent: true })).rejects.toThrow('服务器开小差了')
