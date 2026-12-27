@@ -95,6 +95,8 @@ service.interceptors.response.use(
       : status === 403 ? '没有访问权限'
       : status === 404 ? '请求地址不存在'
       : status === 429 ? '请求过于频繁，请稍后再试'
+      // 网关层 502/503/504 多半是服务刚休眠、正在唤醒或重启，和「服务出了 bug」不是一回事
+      : status === 502 || status === 503 || status === 504 ? '服务正在唤醒或重启，请稍后重试'
       : status >= 500 ? '服务器开小差了'
       : error.code === 'ECONNABORTED' ? '请求超时，请稍后重试'
       : error.message || '网络异常')
