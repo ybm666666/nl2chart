@@ -188,7 +188,9 @@ manualChunks(id: string) {
 
 - 触发：`push` 到 `master`，也支持手动 `workflow_dispatch`
 - 权限：`pages: write` + `id-token: write`（OIDC 部署所需的最小权限）
-- 并发：`group: pages` + `cancel-in-progress`，新推送会取消排队中的旧部署
+- 并发：`group: pages` + `cancel-in-progress`，新推送会取消排队中的旧部署（**只作用于 Pages**；
+  后端 Render 的重建在独立的 `deploy-backend.yml` 里，用 `group: render-backend` +
+  `cancel-in-progress: false`，不会被取消）
 - 流程：`checkout` → `setup-node`（Node 20 + npm 缓存）→ `npm ci` → `npm run build`
   → `configure-pages` → `upload-pages-artifact` → `deploy-pages`
 
@@ -436,7 +438,10 @@ assets/echarts-zrender-*.js   182.25K    60.38K     ← 不进首屏
 
 - `base` 必须带仓库名（`/smart-city-dashboard/`），否则子路径下 JS/CSS 全部 404；用 `process.env.GITHUB_ACTIONS` 区分 CI 与本地。
 - 权限需显式声明 `pages: write` + `id-token: write`，缺一个就在 deploy 步骤失败。
-- `concurrency.group: pages` 保证同一时间只跑一个部署，新推送取消旧任务。
+- `concurrency.group: pages` 保证同一时间只跑一个 Pages 部署，新推送取消旧任务。这条取消策略
+  只覆盖前端部署：后端 Render 重建放在独立的 `.github/workflows/deploy-backend.yml`，自己的
+  concurrency 组 + `cancel-in-progress: false`，否则含 `server/` 的提交被后续文档提交取消后，
+  后端会静默停在旧 commit（CI 仍显示成功）。
 
 **Vercel（备）** —— `vercel.json`：
 

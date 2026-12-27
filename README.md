@@ -455,7 +455,7 @@ npx playwright install chromium                           # 或者装一份自�
 ## 部署说明
 
 - **前端**：GitHub Pages / Vercel 静态部署，无后端时自动走 Mock
-- **后端**：需常驻 Node 环境，可部署到任意支持 Node 的平台（本项目已部署在 Render，push 后由 CI 自动重建）
+- **后端**：需常驻 Node 环境，可部署到任意支持 Node 的平台（本项目已部署在 Render，改到后端代码的 push 会由独立流水线自动重建）
 - 注意：HTTPS 页面无法直连 `http://localhost:3000`（Mixed Content），线上要用真实后端域名
 
 ### 让线上 AI 出图是真的（已接公网后端）
@@ -470,9 +470,15 @@ Pages 上只能放静态文件，所以「真出图」这件事靠一个跑在 R
      写成启动命令前缀只影响运行时，生产环境的密钥断言（缺 `JWT_SECRET` / `ADMIN_PASSWORD` 直接拒绝启动）才会真正生效
    - 健康检查：`GET /api/chat/status` → `{"available":true}` 表示 Key 已生效
    - 免费实例 15 分钟无流量会休眠，冷启约 50 秒；没有持久盘，SQLite 每次重启回到种子数据
-   - **push 即重建**：Render 按公开仓库 URL 关联时没有 GitHub webhook，所以 `deploy` job 末尾
-     用 Render Deploy Hook（仓库 secret `RENDER_DEPLOY_HOOK`）触发后端重建；只有 `server/` 或根
-     `package.json` 有改动时才触发，改文档不会重建后端
+   - **push 即重建**：Render 按公开仓库 URL 关联时没有 GitHub webhook，所以由独立流水线
+     `.github/workflows/deploy-backend.yml` 用 Render Deploy Hook（仓库 secret `RENDER_DEPLOY_HOOK`）
+     触发后端重建；触发条件是 `on.push.paths`：只有 `server/`、根 `package.json`、`package-lock.json`
+     （以及该 workflow 自身）有改动时才跑，改文档不会重建后端
+   - 为什么单独一条 workflow：Pages 那条（`deploy.yml`）带 `concurrency.group: pages` +
+     `cancel-in-progress: true`，任何新 push 都会取消正在跑的运行；Render 重建若挂在它末尾，
+     一旦被后面的文档提交取消，后端就会静默停在旧 commit（CI 仍是绿的）。拆开后
+     `deploy-backend.yml` 用自己的 `group: render-backend` + `cancel-in-progress: false`，
+     排队执行、不被取消。需要补触发时可手动跑：Actions → Deploy Backend to Render → Run workflow
 2. **前端走两套构建**，互不污染：
    - `npm run build`（默认，`.env.production`）：全 Mock，供 E2E 与"一定能打开的兜底版"使用
    - `npm run build:live`（`--mode livedemo`，读 `web/.env.livedemo`）：大屏/地图/图库仍用 Mock（秒开、不依赖后端），
@@ -495,7 +501,9 @@ Pages 上只能放静态文件，所以「真出图」这件事靠一个跑在 R
 
 ### CI 流水线
 
-`.github/workflows/deploy.yml`（位于**仓库根**，不是子目录）：
+两条 workflow（都在**仓库根**的 `.github/workflows/`，不是子目录）：
+
+**① `.github/workflows/deploy.yml` —— 前端（Pages）**
 
 ```
 push master / PR
@@ -504,10 +512,28 @@ push master / PR
    ├─ e2e           : npx playwright install --with-deps chromium → npm run test:e2e（6 条主链路）
    ├─ build         : 构建 → npm run analyze（首屏 ≤ 75 KB / 单块 ≤ 170 KB gzip，超标 exit 1）
    └─ deploy        : needs [build, e2e] → 部署 GitHub Pages（仅 push master 时）
-      └─ server/ 或根 package.json 有改动 → POST Render Deploy Hook（secret RENDER_DEPLOY_HOOK）重建后端
 ```
 
 任何一个 job 红了都不部署：单测、E2E、体积预算三道闸都在 `deploy` 的上游。
+这条流水线的 `concurrency` 是 `group: pages` + `cancel-in-progress: true`，只管 Pages 部署（新推送
+取消旧的页面部署是合理的）。
+
+**② `.github/workflows/deploy-backend.yml` —— 后端（Render）**
+
+```
+push master（paths 命中 server/** / package.json / package-lock.json）
+   ├─ verify-server : 后端测试（与上面同一条命令，作为部署闸门）
+   └─ deploy-backend: needs [verify-server] → POST Render Deploy Hook（secret RENDER_DEPLOY_HOOK）
+
+concurrency: group: render-backend, cancel-in-progress: false（排队，不取消）
+也支持手动 workflow_dispatch（用于补触发 / 排查）
+```
+
+它**故意**不挂在 `deploy.yml` 的 `deploy` job 末尾：那样会被 Pages 流水线的
+`cancel-in-progress: true` 连带取消 —— 含 `server/` 的提交被后面的文档提交取消后，Render 没被触发，
+后端就静默停在旧 commit，而 CI 仍是绿的（线上曾停在 `11870cc` 就是这么来的）。
+用 `on.push.paths` 代替 `git diff HEAD~1 HEAD` 判断，也避免了「一次推送里 server 改动被后面的
+文档提交盖住、diff 看不到」的漏判。
 
 **定时预热**：`.github/workflows/keep-render-awake.yml` 每 10 分钟（UTC 00–15 点 = 北京 08:00–23:59）
 `curl` 一次 `/api/chat/status`，把休眠的 Render 免费实例焐热 —— 只探状态接口，不打模型、不消耗

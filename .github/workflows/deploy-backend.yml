@@ -1,0 +1,78 @@
+name: Deploy Backend to Render
+
+# ============================================================================
+# 为什么单独拆一个 workflow（而不是挂在 deploy.yml 的 deploy job 末尾）：
+#
+# deploy.yml 是「Pages 部署」流水线，它带
+#     concurrency: { group: pages, cancel-in-progress: true }
+# 任何新 push 都会取消正在跑的那一次。以前 Render 重建就挂在它末尾，于是发生过：
+# 一次含 server/ 改动的运行被后面的文档提交取消 → 文档提交按 paths 不触发后端重建
+# → 线上后端停在旧 commit，而 CI 最终是全绿的，没人会察觉。
+#
+# 拆出来以后：本 workflow 只由「真的改了后端」的 push 触发，用自己的 concurrency 组
+# 且 cancel-in-progress: false（排队执行，不取消），与 Pages 部署互不干扰。
+# ============================================================================
+#
+# 触发判断改用 on.push.paths 过滤，不再用 `git diff HEAD~1 HEAD` 去猜：
+# 只要这次推送里含 server/ 或根依赖清单，就一定会跑，而且跑的那一次 HEAD 就是最新提交。
+# 改文档不命中 paths，不会重建后端。
+#
+# 部署前先跑一遍服务端接口测试当闸门（与主流水线 verify-server 同一条命令）。
+# 手动触发：Actions → Deploy Backend to Render → Run workflow（可用来排查/补触发）。
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'server/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/deploy-backend.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: render-backend
+  cancel-in-progress: false
+
+jobs:
+  verify-server:
+    name: Server · API Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Server API tests (node:test + supertest)
+        run: npm --workspace server run test
+
+  deploy-backend:
+    name: Trigger Render Deploy
+    needs: verify-server
+    runs-on: ubuntu-latest
+    steps:
+      # 后端跑在 Render 免费实例上，按公开仓库 URL 关联时没有 GitHub webhook，
+      # 只能用 Render 的 Deploy Hook（Settings → Deploy Hook）在 CI 里主动 POST。
+      - name: Trigger Render backend deploy
+        env:
+          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: |
+          set -euo pipefail
+          if [ -z "${RENDER_DEPLOY_HOOK:-}" ]; then
+            echo "::notice::RENDER_DEPLOY_HOOK 未配置，跳过 Render 后端自动部署"
+            exit 0
+          fi
+          curl -fsS -X POST "$RENDER_DEPLOY_HOOK" > /dev/null
+          echo "已通过 Deploy Hook 触发 Render 后端重建"

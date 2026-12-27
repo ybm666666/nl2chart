@@ -172,6 +172,10 @@ npm run build && npm run analyze
 1. **`base` 必须带仓库名**：Pages 站点在 `/<repo>/` 子路径下，否则 JS/CSS 全部 404。用 `process.env.GITHUB_ACTIONS` 区分 CI 与本地，本地仍是 `/`。
 2. **权限要显式声明**：`pages: write` + `id-token: write`，缺一个就在 deploy 步骤失败。
 3. **`concurrency` 加 group**：同一时间只跑一个部署，新推送取消旧任务，避免并发部署互相覆盖。
+   后来踩到它的反面：Render 后端重建当时就挂在这个 workflow 的 `deploy` job 末尾，被后续文档
+   提交的 push 取消后，后端静默停在旧 commit（CI 还是绿的，没人察觉）。现在后端重建拆成了
+   `.github/workflows/deploy-backend.yml`：自己的 `group: render-backend` +
+   `cancel-in-progress: false`，用 `on.push.paths` 判断该不该跑；Pages 这条的取消策略只作用于前端部署。
 
 ### Vercel（备）
 
