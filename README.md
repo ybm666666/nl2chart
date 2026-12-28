@@ -564,16 +564,18 @@ concurrency: group: render-backend, cancel-in-progress: false（排队，不取�
 叫醒，20 分钟后它又睡了），仓库 60 天无提交后定时任务还会被自动停用。
 **这是平台的调度行为，不是 cron 表达式写错，改表达式解决不了。**
 
-所以**演示前 5 分钟手动 Run 一次 `Keep Render backend awake` 是硬性动作**；跑完用
-`/api/health` 的 `uptime` 确认它真的醒着（`uptime` 只有几秒说明刚被叫醒，演示时还要等冷启动）。
-不想当场敲命令：双击仓库根目录的 **`演示前自检.bat`**，它跑同一组请求，按「`uptime` ≥ 60 秒 且
-`commit` = 最后一次后端改动」直接打印 `PASS` / `WAIT` / `CHECK` 结论。
+所以这条 workflow 只当**兜底**：外部探活（FastCron）已实测生效后，演示前先双击仓库根目录的
+**`演示前自检.bat`**（不想敲命令就靠它）—— 它跑同一组请求，按「`uptime` ≥ 60 秒 且 `commit` =
+最后一次后端改动」直接打印 `PASS` / `WAIT` / `CHECK` 结论；给 `PASS` 就**不用**手动 Run，只有给
+`WAIT`（`uptime` 很小）时才去手动 Run 一次 `Keep Render backend awake` 把它焐热（`uptime` 只有几秒
+说明刚被叫醒，演示时还要等冷启动）。
 
 要让预热真正常态化，只有三条路（任选其一）：
 
-1. **按 `DEMO.md` 第 0 节手动 Run**：成本 0，但依赖于记得做；
-2. **换外部探活**（推荐）：[cron-job.org](https://cron-job.org) 或 UptimeRobot 免费档，5–10 分钟一次
-   `GET https://nl2chart-api.onrender.com/api/chat/status`，不依赖 GitHub 调度，「演示前不用想」；
+1. **按 `DEMO.md` 第 0 节手动 Run**：成本 0，但依赖于记得做（外部探活生效后已降级为兜底，自检 `PASS` 可跳过）；
+2. **换外部探活**（推荐，本项目实际落地 [FastCron](https://www.fastcron.com) 免费档）：5 分钟一次
+   `GET https://nl2chart-api.onrender.com/api/chat/status`，不依赖 GitHub 调度，「演示前不用想」
+   （cron-job.org 同类也可以，配置见下）；
 3. **升级 Render 付费实例**（$7/mo）关掉休眠，彻底没有冷启动。
 
 **外部探活怎么配（本项目实际落在 FastCron，免费档，约 5 分钟）**

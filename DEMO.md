@@ -13,20 +13,19 @@
   - 没有 → 真模型就绪，直接开讲；
   - 有 → 见第 3 节「翻车点 2」。
 - [ ] 若看到「正在唤醒 AI 服务（首次访问约需 30–60 秒）…」——正常，**别刷新**，见第 3 节「翻车点 1」。
-- [ ] **演示前 5 分钟手动把预热任务跑一次**：GitHub → Actions → `Keep Render backend awake` → `Run workflow`。
-  **这是硬性动作，不是可选项。** 定时任务只是「尽力而为」：GitHub 对 `schedule` 的调度在低活跃仓库上
-  会被大幅降级（本仓库实测 `*/10` 应约 96 次/16h，实际只跑了 3 次：手动 Run 后隔 **6 小时 36 分**
-  才有第一次定时 run，两次定时 run 相隔 **11 小时 40 分**；
-  其中一次探活后 20 分钟再查 `/api/health`，`uptime` 只剩 6 秒 —— 只是被叫醒了一下又睡了），
-  仓库 60 天无提交后还会被自动停用。所以「仓库里有定时预热」不等于「实例此刻醒着」，手动 Run 是唯一
-  能当场把它焐热的方式。
-  - 想彻底不用记这件事，只有两条替代路：**换外部探活**（本项目用 [FastCron](https://www.fastcron.com)，
-    cron-job.org 同类也可以，5 分钟一次 `GET /api/chat/status`，不依赖 GitHub 调度），或**升级
-    Render 付费实例**（$7/mo）关掉休眠。
-  - 外部探活配好后（FastCron：时区 `Asia/Shanghai` + cron `*/5 8-23 * * *`，详见 README
-    「定时预热」段），白天这台实例应长期处于唤醒状态，本脚本通常直接给 `[PASS]`；手动 Run 仍保留
-    作为双重保险。验证方式：`/api/health` 的 `uptime` 应是几百秒并持续递增。
-- [ ] 跑完立刻确认「版本对 + 它是醒着的」：
+- [ ] **可选兜底：演示前 5 分钟在 GitHub → Actions → `Keep Render backend awake` → `Run workflow` 手动跑一次。**
+  本项目实际落在外部探活 **FastCron**（时区 `Asia/Shanghai` + cron `*/5 8-23 * * *`，北京时间
+  08:00–23:59 每 5 分钟一次 `GET /api/chat/status`，详见 README「定时预热」段），已实测生效：三次采样
+  `uptime` 678 → 704 → 1004 秒，增量等于采样时间差，越过 15 分钟休眠线也没归零。所以**自检给 `[PASS]`
+  就不用跑**；只有自检给 `[WAIT]`（`uptime` 很小）时，才手动 Run 一下兜底。
+  - 仓库里的 `.github/workflows/keep-render-awake.yml` 只当兜底、**不可依赖**：GitHub 对 `schedule`
+    的调度在低活跃仓库上会被大幅降级（本仓库实测 `*/10` 应约 96 次/16h，实际只跑了 3 次：手动 Run 后
+    隔 **6 小时 36 分** 才有第一次定时 run，两次定时 run 相隔 **11 小时 40 分**；其中一次探活后 20 分钟
+    再查 `/api/health`，`uptime` 只剩 6 秒 —— 只是被叫醒了一下又睡了），仓库 60 天无提交后还会被自动停用。
+  - 想彻底不用记这件事：**外部探活**（本项目用 [FastCron](https://www.fastcron.com)，cron-job.org
+    同类也可以），或**升级 Render 付费实例**（$7/mo）关掉休眠。验证方式：`/api/health` 的 `uptime`
+    应是几百秒并持续递增。
+- [ ] 演示前先确认「版本对 + 它是醒着的」：
   ```bash
   curl -s https://nl2chart-api.onrender.com/api/health
   # 期望: "commit":"<最新提交>", "uptime": <一个较大的数>
