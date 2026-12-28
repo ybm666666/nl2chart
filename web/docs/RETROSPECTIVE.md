@@ -176,6 +176,10 @@ npm run build && npm run analyze
    提交的 push 取消后，后端静默停在旧 commit（CI 还是绿的，没人察觉）。现在后端重建拆成了
    `.github/workflows/deploy-backend.yml`：自己的 `group: render-backend` +
    `cancel-in-progress: false`，用 `on.push.paths` 判断该不该跑；Pages 这条的取消策略只作用于前端部署。
+   拆分后的实证：Render 的 Deploys 列表里 `57e8f79`、`8a9a6b6` 两次部署的 TRIGGER 都是
+   `Deploy Hook`（此前静默停在旧版本那次是 `Manual`），截图见
+   `docs/screenshots/render-deploy-hook.png`；再配上 `/api/health` 的 `commit` 字段，
+   「server 改动 → 推送 → 自动重建 → 线上自证版本」这条链路不用人工介入也能验证。
 
 ### Vercel（备）
 
