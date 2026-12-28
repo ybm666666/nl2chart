@@ -17,8 +17,10 @@
 </p>
 
 **线上 Demo**：<https://ybm666666.github.io/smart-city-fullstack/#/ai> —— AI 出图走**真模型**（DeepSeek，
-经 `https://nl2chart-api.onrender.com` 代理，Key 只在服务端）。免费实例 15 分钟无流量会休眠，所以仓库里
-有一个定时 workflow 每 10 分钟探一次 `/api/chat/status` 把实例焐热（北京时间 08:00–24:00）；
+经 `https://nl2chart-api.onrender.com` 代理，Key 只在服务端）。免费实例 15 分钟无流量会休眠，仓库里
+有一个定时 workflow 想每 10 分钟探一次 `/api/chat/status` 把实例焐热（北京时间 08:00–24:00）——
+但 GitHub 的 `schedule` 在低活跃仓库上会大幅降级（本仓库实测相邻两次间隔 **6h36m / 11h40m**），
+**别指望它**：演示前 5 分钟手动 Run 一次，见 [DEMO.md](./DEMO.md) 第 0 节；
 万一真撞上冷启动（30–60 秒），页面会显示「正在唤醒 AI 服务」+ 骨架屏，唤醒后自动继续；
 **在等待期内（75 秒预算，含连不上与网关 502/503）不会把「还在唤醒」误判成「演示模式」**，
 大屏三类页的数据在本地，所以页面本身也不会白屏。超出预算才退回内置 Mock。
@@ -543,10 +545,21 @@ concurrency: group: render-backend, cancel-in-progress: false（排队，不取�
 只探状态接口，不打模型、不消耗 DeepSeek 额度。免费实例每月 750 小时，只保 16 小时/天约 496 小时，
 给额度留了缓冲；要 24 小时保活就把 cron 改回 `*/10 * * * *`（约 744 小时/月，几乎没余量，不建议）。
 
-但 **GitHub 对 `schedule` 的调度并不可靠**：低活跃仓库会被降级、延迟十几分钟甚至整轮跳过
-（本仓库实测 18 小时内只跑了 2 次定时运行，而 `*/10` 应约 96 次），仓库 60 天无提交后定时任务还会
-被自动停用。所以**演示前 5 分钟手动 Run 一次 `Keep Render backend awake` 是硬性动作**；跑完用
+但 **GitHub 对 `schedule` 的调度并不可靠**：低活跃仓库会被降级、延迟甚至整轮跳过
+（本仓库实测：`*/10` 本该约 96 次/16h，实际相邻两次间隔 **6 小时 36 分** 和 **11 小时 40 分**；
+其中一次 run 在 04:32 探活后，04:52 再查 `/api/health` 的 `uptime` 只有 6 秒 —— 那一下只是把实例
+叫醒，20 分钟后它又睡了），仓库 60 天无提交后定时任务还会被自动停用。
+**这是平台的调度行为，不是 cron 表达式写错，改表达式解决不了。**
+
+所以**演示前 5 分钟手动 Run 一次 `Keep Render backend awake` 是硬性动作**；跑完用
 `/api/health` 的 `uptime` 确认它真的醒着（`uptime` 只有几秒说明刚被叫醒，演示时还要等冷启动）。
+
+要让预热真正常态化，只有三条路（任选其一）：
+
+1. **按 `DEMO.md` 第 0 节手动 Run**：成本 0，但依赖于记得做；
+2. **换外部探活**（推荐）：[cron-job.org](https://cron-job.org) 或 UptimeRobot 免费档，5–10 分钟一次
+   `GET https://nl2chart-api.onrender.com/api/chat/status`，不依赖 GitHub 调度，「演示前不用想」；
+3. **升级 Render 付费实例**（$7/mo）关掉休眠，彻底没有冷启动。
 
 因为用了 npm workspaces，`npm ci` 在根执行，各命令带 `--workspace`，产物路径为 `web/dist`。
 CI 的 Node 版本固定为 **22**（后端用 Node 内置 `node:sqlite`，要求 Node ≥ 22.5；前端工具链 Vite 7 要求 ≥ 22.12）。
