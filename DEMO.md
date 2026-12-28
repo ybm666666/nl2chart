@@ -20,10 +20,10 @@
   其中一次探活后 20 分钟再查 `/api/health`，`uptime` 只剩 6 秒 —— 只是被叫醒了一下又睡了），
   仓库 60 天无提交后还会被自动停用。所以「仓库里有定时预热」不等于「实例此刻醒着」，手动 Run 是唯一
   能当场把它焐热的方式。
-  - 想彻底不用记这件事，只有两条替代路：**换外部探活**（[cron-job.org](https://cron-job.org) / UptimeRobot
-    免费档，5–10 分钟一次 `GET /api/chat/status`，不依赖 GitHub 调度），或**升级 Render 付费实例**
-    （$7/mo）关掉休眠。
-  - 外部探活配好后（cron-job.org：时区 `Asia/Shanghai` + cron `*/5 8-23 * * *`，详见 README
+  - 想彻底不用记这件事，只有两条替代路：**换外部探活**（本项目用 [FastCron](https://www.fastcron.com)，
+    cron-job.org 同类也可以，5 分钟一次 `GET /api/chat/status`，不依赖 GitHub 调度），或**升级
+    Render 付费实例**（$7/mo）关掉休眠。
+  - 外部探活配好后（FastCron：时区 `Asia/Shanghai` + cron `*/5 8-23 * * *`，详见 README
     「定时预热」段），白天这台实例应长期处于唤醒状态，本脚本通常直接给 `[PASS]`；手动 Run 仍保留
     作为双重保险。验证方式：`/api/health` 的 `uptime` 应是几百秒并持续递增。
 - [ ] 跑完立刻确认「版本对 + 它是醒着的」：

@@ -576,23 +576,25 @@ concurrency: group: render-backend, cancel-in-progress: false（排队，不取�
    `GET https://nl2chart-api.onrender.com/api/chat/status`，不依赖 GitHub 调度，「演示前不用想」；
 3. **升级 Render 付费实例**（$7/mo）关掉休眠，彻底没有冷启动。
 
-**外部探活怎么配（cron-job.org 免费档，约 5 分钟）**
+**外部探活怎么配（本项目实际落在 FastCron，免费档，约 5 分钟）**
 
-1. 注册后在 `Cronjobs → Create cronjob` 新建任务：URL 填
-   `https://nl2chart-api.onrender.com/api/chat/status`，方法 `GET`，**不加任何 header/token**
-   （该接口公开、不调模型、不消耗 DeepSeek 额度）。
+1. 新建任务：URL 填 `https://nl2chart-api.onrender.com/api/chat/status`，方法 `GET`，**不加任何
+   header/token**（该接口公开、不调模型、不消耗 DeepSeek 额度）；同时勾上「单实例不重叠」，
+   避免冷启动时先后几个请求堆在一起。
 2. **时区选 `Asia/Shanghai`**（默认是 UTC，不选这一项时间窗会整体偏 8 小时），cron 填
    `*/5 8-23 * * *`：北京 08:00–23:59、每 5 分钟一次 = 192 次/天 ≈ **496 小时/月**，给 750 小时
    额度留约 250 小时余量。**不要改 24 小时**：5 分钟 × 24 小时 ≈ 744 小时，几乎没有余量。
-3. 在 Notifications 里**打开邮件通知**：免费档单个任务连续失败 25 次会被自动停用，不开通知
-   就等于静默失效；超时用免费档上限 30 秒，冷启动首个 ping 返回 502 会被记一次失败，不影响后续。
+3. **失败提醒**：FastCron 设「连续失败 2 次发邮件」，超时 60 秒（Pro 试用期）/ 降回 Free 档后上限
+   15 秒 —— 冷启动那一次 ping 可能被记成失败，不影响后续。用 cron-job.org 的话它没有这项设置项，
+   改成一个任务连续失败 25 次自动停用，所以**必须开通知**，否则等于静默失效。
 4. **验证它真的在 ping**：等 20–30 分钟后 `curl -s .../api/health`，`uptime` 应该是**几百秒并持续
    递增**（如果每次采样都只有 6–30 秒，说明它没生效）；反过来，24:00 之后（任务停跑）再查一次
-   会归零，正好反证白天是靠它保活的。
+   会归零，正好反证白天是靠它保活的。注意 20 分钟的采样间隔刚好跨过 15 分钟休眠线，两次就能判定。
 
-不建议用 UptimeRobot 干这件事：免费档检查间隔固定 5 分钟、不能按时段限制，24 小时都会探，
-会把 750 小时额度吃光；而且其 ToS 自 2024-11 起写明免费档限「个人非商用」。它是告警工具，
-不是保活工具。上述额度与限制以官网现行为准（[cron-job.org FAQ](https://cron-job.org/faq/)）。
+也**不要**用 UptimeRobot 的 monitor 干这件事：免费档检查间隔固定 5 分钟、不能按时段限制，24 小时
+都会探，会把 750 小时额度吃光；而且其 ToS 自 2024-11 起写明免费档限「个人非商用」。它是告警工具，
+不是保活工具（同一账号里若有 1 分钟间隔的 monitor，务必停用，一天就能打满额度）。
+上述额度与限制以各家官网现行为准。
 
 因为用了 npm workspaces，`npm ci` 在根执行，各命令带 `--workspace`，产物路径为 `web/dist`。
 CI 的 Node 版本固定为 **22**（后端用 Node 内置 `node:sqlite`，要求 Node ≥ 22.5；前端工具链 Vite 7 要求 ≥ 22.12）。
