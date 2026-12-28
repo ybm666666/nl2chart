@@ -538,11 +538,15 @@ concurrency: group: render-backend, cancel-in-progress: false（排队，不取�
 用 `on.push.paths` 代替 `git diff HEAD~1 HEAD` 判断，也避免了「一次推送里 server 改动被后面的
 文档提交盖住、diff 看不到」的漏判。
 
-**定时预热**：`.github/workflows/keep-render-awake.yml` 每 10 分钟（UTC 00–15 点 = 北京 08:00–23:59）
-`curl` 一次 `/api/chat/status`，把休眠的 Render 免费实例焐热 —— 只探状态接口，不打模型、不消耗
-DeepSeek 额度。免费实例每月 750 小时，只保 16 小时/天约 496 小时，给额度留了缓冲；
-要 24 小时保活就把 cron 改回 `*/10 * * * *`（约 744 小时/月，几乎没余量，不建议）。
-GitHub 的定时任务在仓库 60 天无提交后会自动停用。
+**定时预热（尽力而为，不可依赖）**：`.github/workflows/keep-render-awake.yml` 想每 10 分钟
+（UTC 00–15 点 = 北京 08:00–23:59）`curl` 一次 `/api/chat/status`，把休眠的 Render 免费实例焐热 ——
+只探状态接口，不打模型、不消耗 DeepSeek 额度。免费实例每月 750 小时，只保 16 小时/天约 496 小时，
+给额度留了缓冲；要 24 小时保活就把 cron 改回 `*/10 * * * *`（约 744 小时/月，几乎没余量，不建议）。
+
+但 **GitHub 对 `schedule` 的调度并不可靠**：低活跃仓库会被降级、延迟十几分钟甚至整轮跳过
+（本仓库实测 18 小时内只跑了 2 次定时运行，而 `*/10` 应约 96 次），仓库 60 天无提交后定时任务还会
+被自动停用。所以**演示前 5 分钟手动 Run 一次 `Keep Render backend awake` 是硬性动作**；跑完用
+`/api/health` 的 `uptime` 确认它真的醒着（`uptime` 只有几秒说明刚被叫醒，演示时还要等冷启动）。
 
 因为用了 npm workspaces，`npm ci` 在根执行，各命令带 `--workspace`，产物路径为 `web/dist`。
 CI 的 Node 版本固定为 **22**（后端用 Node 内置 `node:sqlite`，要求 Node ≥ 22.5；前端工具链 Vite 7 要求 ≥ 22.12）。

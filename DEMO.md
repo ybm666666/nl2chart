@@ -13,18 +13,25 @@
   - 没有 → 真模型就绪，直接开讲；
   - 有 → 见第 3 节「翻车点 2」。
 - [ ] 若看到「正在唤醒 AI 服务（首次访问约需 30–60 秒）…」——正常，**别刷新**，见第 3 节「翻车点 1」。
-- [ ] **演示前先手动把预热任务跑一次**：GitHub → Actions → `Keep Render backend awake` → `Run workflow`。
-  GitHub 的 `schedule` 在公开仓库**连续 60 天无提交会被自动停用**，隔两个月再演示时定时任务可能已经悄悄不跑了；
-  手动 Run 一次能立刻把实例焐热，顺带确认 workflow 还活着。
-- [ ] 想确认后端活着（可选，一条命令）：
+- [ ] **演示前 5 分钟手动把预热任务跑一次**：GitHub → Actions → `Keep Render backend awake` → `Run workflow`。
+  **这是硬性动作，不是可选项。** 定时任务只是「尽力而为」：GitHub 对 `schedule` 的调度在低活跃仓库上
+  会被延迟甚至整轮跳过（本仓库实测 18 小时内只跑了 2 次定时运行，而 `*/10` 应约 96 次），
+  仓库 60 天无提交后还会被自动停用。所以「仓库里有定时预热」不等于「实例此刻醒着」，手动 Run 是唯一
+  能当场把它焐热的方式。
+- [ ] 跑完立刻确认「版本对 + 它是醒着的」：
   ```bash
-  curl https://nl2chart-api.onrender.com/api/chat/status
+  curl -s https://nl2chart-api.onrender.com/api/health
+  # 期望: "commit":"<最新提交>", "uptime": <一个较大的数>
+  # uptime 只有几秒~几十秒 = 这个实例刚被你的请求叫醒，演示时还得等冷启动
+  curl -s https://nl2chart-api.onrender.com/api/chat/status
   # 期望: {"code":0,"msg":"success","data":{"available":true,"model":"deepseek-chat"}}
   ```
+  **只看 `commit` 不够**：它只说明线上版本没问题；要再确认 `uptime` 是较大的数，才说明进程已连续活着。
 
-> 免费实例 15 分钟无流量会休眠，仓库里有个定时 workflow 每 10 分钟探一次
-> `/api/chat/status`（北京时间 08:00–24:00）把实例焐热；撞上休眠也只是首屏多等几十秒，
-> 大屏三页的数据是本地 Mock，所以**页面本身不会白屏**（AI 出图那块会先显示「正在唤醒」）。
+> 免费实例 15 分钟无流量会休眠，仓库里有个定时 workflow 想每 10 分钟探一次
+> `/api/chat/status`（北京时间 08:00–24:00）把实例焐热 —— 但如上，它不可依赖。
+> 撞上休眠也只是首屏多等几十秒，大屏三页的数据是本地 Mock，
+> 所以**页面本身不会白屏**（AI 出图那块会先显示「正在唤醒」）。
 
 ---
 
