@@ -177,8 +177,9 @@ npm run build && npm run analyze
    `.github/workflows/deploy-backend.yml`：自己的 `group: render-backend` +
    `cancel-in-progress: false`，用 `on.push.paths` 判断该不该跑；Pages 这条的取消策略只作用于前端部署。
    拆分后的实证：Render 的 Deploys 列表里 `57e8f79`、`8a9a6b6` 两次部署的 TRIGGER 都是
-   `Deploy Hook`（此前静默停在旧版本那次是 `Manual`），截图见
-   `docs/screenshots/render-deploy-hook.png`；再配上 `/api/health` 的 `commit` 字段，
+   `Deploy Hook`（此前静默停在旧版本那次是 `Manual`），Events 里原文是
+   `Triggered via Deploy Hook`，截图见 `docs/screenshots/render-deploy-hook.png`（Deploys 列表）
+   与 `docs/screenshots/render-events-deploy-hook.png`（Events 原文）；再配上 `/api/health` 的 `commit` 字段，
    「server 改动 → 推送 → 自动重建 → 线上自证版本」这条链路不用人工介入也能验证。
 
 ### Vercel（备）
