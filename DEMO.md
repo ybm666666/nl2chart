@@ -32,6 +32,8 @@
   # 期望: {"code":0,"msg":"success","data":{"available":true,"model":"deepseek-chat"}}
   ```
   **只看 `commit` 不够**：它只说明线上版本没问题；要再确认 `uptime` 是较大的数，才说明进程已连续活着。
+- [ ] 不想当场敲命令：双击仓库根目录的 **`演示前自检.bat`**（Windows）。它跑同一组请求，并按
+  「`uptime` ≥ 60 秒 且 `commit` = 最后一次后端改动」直接打印 `PASS` / `WAIT` / `CHECK` 结论。
 
 > 免费实例 15 分钟无流量会休眠，仓库里有个定时 workflow 想每 10 分钟探一次
 > `/api/chat/status`（北京时间 08:00–24:00）把实例焐热 —— 但如上，它不可依赖。

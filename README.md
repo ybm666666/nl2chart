@@ -555,6 +555,8 @@ concurrency: group: render-backend, cancel-in-progress: false（排队，不取�
 
 所以**演示前 5 分钟手动 Run 一次 `Keep Render backend awake` 是硬性动作**；跑完用
 `/api/health` 的 `uptime` 确认它真的醒着（`uptime` 只有几秒说明刚被叫醒，演示时还要等冷启动）。
+不想当场敲命令：双击仓库根目录的 **`演示前自检.bat`**，它跑同一组请求，按「`uptime` ≥ 60 秒 且
+`commit` = 最后一次后端改动」直接打印 `PASS` / `WAIT` / `CHECK` 结论。
 
 要让预热真正常态化，只有三条路（任选其一）：
 
