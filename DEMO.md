@@ -129,6 +129,10 @@
    旧的 `VITE_LLM_*` 已全部移除（`VITE_` 前缀会被内联进产物）。
 5. **「E2E 抓到的 bug 是什么？」** → `exampleGroups` 不是 `ref` 导致示例库从未渲染；
    `ensureActive()` 返回原始对象导致出图后预览区永远空态 —— 两处都补了单测回归。
+6. **「鉴权给谁用？界面上怎么没有登录」** → 演示页刻意不接登录（`web/src` 不调用 `/api/login`、`/api/me`）；
+   鉴权在服务端接口层是完整的：`GET /api/me`、`POST /api/dashboard/realtime`、
+   `PUT /api/dashboard/map/districts/:name` 都挂了 `authRequired`，无 token 一律 401（44 条服务端用例覆盖）。
+   `POST /api/dashboard/realtime` 同样没有 UI 入口，用 curl / Postman 演示（见 README「诚实说明」）。
 
 ---
 

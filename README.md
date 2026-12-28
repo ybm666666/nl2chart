@@ -47,6 +47,17 @@
 **只有「AI 出图」这一条链路指向公网后端**；后端不可用（休眠 / 没配 Key）时，前端自动回落到本地关键词规则出图。
 这条降级路径本身也被 E2E 和单测覆盖，不是「但愿它别挂」。
 
+**还有两件事只在接口层，先说清楚**（被问到别误会成「没做完」）：
+
+- **前端没有登录入口**：`web/src` 里没有调用 `POST /api/login` 或 `GET /api/me`，也从未把 token 写进
+  `localStorage`（`web/src/api/http.ts` 的拦截器只是通用能力：本地有 token 就带上，401 时删掉）。
+  JWT 鉴权完整存在于服务端 —— `GET /api/me`、`POST /api/dashboard/realtime`、
+  `PUT /api/dashboard/map/districts/:name` 都挂了 `authRequired`，没有 token 一律 `401`，
+  这块由服务端 44 个用例（`npm run test:server`）覆盖。演示页刻意不接登录（现场不会让面试官登录）。
+- **`POST /api/dashboard/realtime` 没有 UI 入口**：前端只读 `GET /api/dashboard/realtime`。
+  「写一条实时明细 → SQL 聚合 → 大屏变」这条叙事靠 curl / Postman 演示，或者看服务端采集器
+  `collector.js` 定时写入的效果，页面上没有对应的按钮。
+
 **换一种说法看同一个仓库**：如果只看「智慧大屏」，它和简历上那堆模板长得一样；
 如果看「不可靠的模型输出 → 可校验、可降级、可重试的确定性渲染」，它对应的是前端这几年真正稀缺的活。
 
