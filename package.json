@@ -1,5 +1,5 @@
 {
-  "name": "smart-city-fullstack",
+  "name": "nl2chart",
   "version": "1.0.0",
   "private": true,
   "description": "NL2Chart · 自然语言转图表配置的渲染引擎（Vue3 + TS + ECharts + Express/SQLite + LLM）",
