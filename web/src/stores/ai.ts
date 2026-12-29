@@ -51,6 +51,8 @@ export const useAiStore = defineStore('ai', () => {
   // Day11：流式输出状态（是否正在吐字、当前中断控制器）
   const isStreaming = ref(false)
   let abortCtrl: AbortController | null = null
+  /** 横幅上的「重新连接」是否正在探测（按钮置灰 + 文案） */
+  const reconnecting = ref(false)
 
   const mockMode = computed(() => useMockLlm())
   /** 正在探测服务端（Render 免费实例休眠后有 30–60 秒冷启动，界面显示「正在唤醒」） */
@@ -265,6 +267,27 @@ export const useAiStore = defineStore('ai', () => {
     return runPrompt(last.content, false)
   }
 
+  /**
+   * 演示模式横幅上的「重新连接」。
+   *
+   * 为什么需要它：`retry()` 那个按钮只在 error / usedFallback 分支才渲染；
+   * 而「后端没探通 → 整页走 Mock」这条路径没有 error，用户此前只能刷新页面才能重探。
+   * 这里补上入口：重新探测 /api/chat/status，探通后自动用上一次提问重跑一次真实模型。
+   */
+  async function reconnect() {
+    if (reconnecting.value || loading.value) return
+    reconnecting.value = true
+    try {
+      await refreshLlmStatus({ retry: true })
+      // 还是探不通：留在演示模式（横幅会重新亮起来），不打断已经看到的内容
+      if (useMockLlm()) return
+      const last = [...(activeSession.value?.messages ?? [])].reverse().find((m) => m.role === 'user')
+      if (last) await runPrompt(last.content, false)
+    } finally {
+      reconnecting.value = false
+    }
+  }
+
   // ---------- Day9：本地即时微调（无需再次请求模型） ----------
 
   function refine(action: RefineAction) {
@@ -311,6 +334,7 @@ export const useAiStore = defineStore('ai', () => {
     mockMode,
     waking,
     mockForced,
+    reconnecting,
     // 示例
     examples,
     exampleGroups,
@@ -323,6 +347,7 @@ export const useAiStore = defineStore('ai', () => {
     // 出图
     send,
     retry,
+    reconnect,
     stopStreaming,
     refine,
     changeType,
