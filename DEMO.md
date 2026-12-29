@@ -3,7 +3,7 @@
 > 面试官现场看、或你录屏讲，都用这一页。目标不是"把页面翻一遍"，而是让他 3 分钟内看到
 > **不可靠的模型输出 → 可校验、可降级、可重试的确定性渲染** 这条链路。
 
-线上入口：<https://ybm666666.github.io/smart-city-fullstack/#/ai>
+线上入口：<https://ybm666666.github.io/nl2chart/#/ai>
 
 ---
 
@@ -142,10 +142,10 @@
 
 | 用途 | 地址 |
 | --- | --- |
-| 线上 AI 页（主入口） | <https://ybm666666.github.io/smart-city-fullstack/#/ai> |
+| 线上 AI 页（主入口） | <https://ybm666666.github.io/nl2chart/#/ai> |
 | 数据大屏 / 地图 / 图库 | `/#/`、`/#/map`、`/#/gallery` |
 | 后端健康检查 | <https://nl2chart-api.onrender.com/api/chat/status> |
-| 仓库 / CI | <https://github.com/ybm666666/smart-city-fullstack> · Actions 页看 5 个 job |
+| 仓库 / CI | <https://github.com/ybm666666/nl2chart> · Actions 页看 5 个 job |
 | 仓库内其它文档 | [README](./README.md) · [API](./API.md) · `docs/openapi.json` |
 
 > 本地起服务：`npm run dev`（前端 5173 + 后端 3000）；没有 Key 也能跑，前端会自动退回内置 Mock。
