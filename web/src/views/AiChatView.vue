@@ -30,6 +30,7 @@ const {
   mockMode,
   waking,
   mockForced,
+  reconnecting,
   exampleGroups
 } = storeToRefs(store)
 
@@ -61,7 +62,9 @@ function onSend(text: string) {
       :mock-mode="mockMode"
       :mock-forced="mockForced"
       :waking="waking"
+      :reconnecting="reconnecting"
       :example-groups="exampleGroups"
+      @reconnect="store.reconnect()"
       @send="onSend"
       @stop="store.stopStreaming()"
       @clear="store.clearMessages()"
