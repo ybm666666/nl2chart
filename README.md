@@ -13,10 +13,10 @@
   <img alt="Express" src="https://img.shields.io/badge/Express-5.x-000000">
   <img alt="SQLite" src="https://img.shields.io/badge/SQLite-node%3Asqlite-003b57">
   <img alt="LLM" src="https://img.shields.io/badge/LLM-deepseek--chat-4d6bfe">
-  <a href="https://ybm666666.github.io/smart-city-fullstack/#/ai"><img alt="Live Demo" src="https://img.shields.io/badge/Live%20Demo-在线试-2ea44f"></a>
+  <a href="https://ybm666666.github.io/nl2chart/#/ai"><img alt="Live Demo" src="https://img.shields.io/badge/Live%20Demo-在线试-2ea44f"></a>
 </p>
 
-**线上 Demo**：<https://ybm666666.github.io/smart-city-fullstack/#/ai> —— AI 出图走**真模型**（DeepSeek，
+**线上 Demo**：<https://ybm666666.github.io/nl2chart/#/ai> —— AI 出图走**真模型**（DeepSeek，
 经 `https://nl2chart-api.onrender.com` 代理，Key 只在服务端）。免费实例 15 分钟无流量会休眠，仓库里
 有一个定时 workflow 想每 10 分钟探一次 `/api/chat/status` 把实例焐热（北京时间 08:00–24:00）——
 但 GitHub 的 `schedule` 在低活跃仓库上会大幅降级（本仓库实测相邻两次间隔 **6h36m / 11h40m**），
@@ -122,7 +122,7 @@
 ## 目录结构
 
 ```
-smart-city-fullstack/
+nl2chart/
 ├── package.json              # 根工作区：一条命令同时起前后端
 ├── 一键启动.bat              # Windows 双击即跑（自动装依赖 + 起服务）
 ├── API.md                    # 完整接口文档（12 个接口）
@@ -180,7 +180,7 @@ smart-city-fullstack/
 > 这类原生模块，所以 `npm install` 不需要 node-gyp / Python / MSVC，Windows 上也不会再编译失败。
 
 ```powershell
-cd D:\projects\smart-city-fullstack
+cd D:\projects\nl2chart
 npm install
 ```
 
