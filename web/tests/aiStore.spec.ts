@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
+import { get } from '@/api/http'
 import { useAiStore } from '@/stores/ai'
 import { STORAGE_KEY } from '@/utils/chatSession'
 
@@ -81,5 +82,35 @@ describe('ai store · 出图状态', () => {
     expect(raw).toBeTruthy()
     const saved = JSON.parse(raw as string) as { chartConfig: { type: string } | null }[]
     expect(saved[0].chartConfig?.type).toBe('pie')
+  })
+
+  // 回归：演示模式没有 error 对象 → 右侧的「重试」按钮不渲染；
+  // 补的 reconnect() 必须真的再探一次 /api/chat/status，探不通才留在演示模式。
+  it('reconnect() 重新探测状态接口；探不通就留在演示模式', async () => {
+    const store = useAiStore()
+    await store.send('用饼图展示产业结构占比')
+    expect(store.mockMode).toBe(true)
+
+    const getMock = vi.mocked(get)
+    const before = getMock.mock.calls.length
+    await store.reconnect()
+
+    expect(getMock.mock.calls.length).toBeGreaterThan(before)
+    expect(store.reconnecting).toBe(false)
+    expect(store.mockMode).toBe(true)
+  })
+
+  // 放在最后：这一次探测成功会把模块级 llmStatus 切成 ready，影响后面的用例
+  it('探通了就切回真实模型（mockMode 变 false）', async () => {
+    const store = useAiStore()
+    await store.send('用饼图展示产业结构占比')
+    expect(store.mockMode).toBe(true)
+
+    // 状态接口这次答 200 available:true；/chat 仍是 500，所以不会真打模型
+    vi.mocked(get).mockResolvedValueOnce({ available: true } as never)
+    await store.reconnect()
+
+    expect(store.mockMode).toBe(false)
+    expect(store.reconnecting).toBe(false)
   })
 })
