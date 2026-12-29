@@ -723,7 +723,7 @@ SQLite 文件：`server/data.db`（首次启动自动生成）
 ### 启动后端
 
 ```powershell
-cd D:\projects\smart-city-fullstack
+cd D:\projects\nl2chart
 npm run dev:server          # 等价于 cd server; node index.js
 # ✅ Server running: http://localhost:3000
 ```
@@ -731,7 +731,7 @@ npm run dev:server          # 等价于 cd server; node index.js
 ### 启动前端
 
 ```powershell
-cd D:\projects\smart-city-fullstack
+cd D:\projects\nl2chart
 npm run dev:web             # 等价于 cd web; npm run dev
 # ➜ Local: http://localhost:5173/
 ```
@@ -739,7 +739,7 @@ npm run dev:web             # 等价于 cd web; npm run dev
 ### 一键启动
 
 ```powershell
-cd D:\projects\smart-city-fullstack
+cd D:\projects\nl2chart
 npm run dev
 ```
 
