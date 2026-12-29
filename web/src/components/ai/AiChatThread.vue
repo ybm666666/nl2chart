@@ -21,6 +21,8 @@ const props = defineProps<{
   mockForced: boolean
   /** 正在探测服务端：Render 免费实例休眠后要 30–60 秒才应答 */
   waking: boolean
+  /** 横幅上的「重新连接」正在探测（可选，默认 false） */
+  reconnecting?: boolean
   exampleGroups: ExampleGroup[]
 }>()
 
@@ -28,6 +30,7 @@ const emit = defineEmits<{
   send: [text: string]
   stop: []
   clear: []
+  reconnect: []
 }>()
 
 const input = ref('')
@@ -83,7 +86,10 @@ watch(
           </template>
           <template v-else>
             演示模式：AI 服务暂时没有响应（免费实例可能刚休眠），已临时回退到内置 Mock 数据。
-            稍后点「重试」会重新连接真实模型。
+            可点这里重新连接真实模型：
+            <button class="tip-btn" :disabled="reconnecting" @click="emit('reconnect')">
+              {{ reconnecting ? '正在连接…' : '重新连接' }}
+            </button>
           </template>
         </p>
 
@@ -179,6 +185,24 @@ watch(
 }
 .tip code {
   color: var(--color-accent);
+}
+/* 演示模式横幅上的「重新连接」：点一下重探后端，探通就用上一次提问重跑真实模型 */
+.tip-btn {
+  margin-left: 6px;
+  padding: 2px 8px;
+  font-size: 12px;
+  color: var(--color-accent);
+  background: transparent;
+  border: 1px solid var(--color-blue-a30);
+  border-radius: 4px;
+  cursor: pointer;
+}
+.tip-btn:hover:not(:disabled) {
+  border-color: var(--color-accent);
+}
+.tip-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 /* 冷启动唤醒提示：呼吸点 + 主文案 + 一句「不用刷新」的安抚 */
 .tip.waking {
