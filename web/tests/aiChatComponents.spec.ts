@@ -154,6 +154,31 @@ describe('AiChatThread.vue（对话列）', () => {
     expect(down.find('.tip').text()).toContain('没有响应')
     expect(down.find('.tip').text()).not.toContain('未检测到有效 API Key')
   })
+
+  // 回归：这条路径原先没有 error、也就没有「重试」按钮，提示文案却写着「点重试」，
+  // 用户只能刷新页面。现在横幅自带「重新连接」，点了抛 reconnect。
+  it('后端没响应的演示模式里有「重新连接」按钮，点击抛 reconnect', async () => {
+    const w = mount(AiChatThread, { props: { ...base, mockMode: true, mockForced: false } })
+    const btn = w.find('.tip .tip-btn')
+    expect(btn.exists()).toBe(true)
+    expect(btn.text()).toBe('重新连接')
+    await btn.trigger('click')
+    expect(w.emitted('reconnect')).toHaveLength(1)
+  })
+
+  it('重新连接进行中：按钮置灰并显示「正在连接…」', () => {
+    const w = mount(AiChatThread, {
+      props: { ...base, mockMode: true, mockForced: false, reconnecting: true }
+    })
+    const btn = w.find('.tip-btn')
+    expect(btn.attributes('disabled')).toBeDefined()
+    expect(btn.text()).toBe('正在连接…')
+  })
+
+  it('静态部署强制 Mock（没配 Key）不给「重新连接」：重探也没用', () => {
+    const w = mount(AiChatThread, { props: { ...base, mockMode: true, mockForced: true } })
+    expect(w.find('.tip-btn').exists()).toBe(false)
+  })
 })
 
 describe('AiChartPreview.vue（预览 + 微调 + 错误）', () => {
